@@ -70,7 +70,7 @@ if(!document.documentElement.dataset.tema) document.documentElement.dataset.tema
 const Q=GB.params;
 /* sem banco não é vazio: os dados fictícios, fixos aqui, sem pedir nada ao servidor */
 const FICT={periodo:'CURRENT_MONTH',fator:1,sem_categoria:9,revisao:{maiores:.36,recentes:.03,todas:.07},categorias:[{"id": "x0", "nome": "Moradia", "direcao": "DEBIT", "valor": -2803.42, "n": 5, "n_total": 5, "orcamento": 0}, {"id": "x1", "nome": "Educação", "direcao": "DEBIT", "valor": -1070, "n": 2, "n_total": 2, "orcamento": 0}, {"id": "x2", "nome": "Compras", "direcao": "DEBIT", "valor": -906.59, "n": 8, "n_total": 8, "orcamento": 500}, {"id": "x3", "nome": "Mercado", "direcao": "DEBIT", "valor": -752.28, "n": 5, "n_total": 5, "orcamento": 1000}, {"id": "x4", "nome": "Alimentação", "direcao": "DEBIT", "valor": -511.1, "n": 10, "n_total": 10, "orcamento": 600}, {"id": "x5", "nome": "Serviços Profissionais", "direcao": "DEBIT", "valor": -405, "n": 2, "n_total": 2, "orcamento": 0}, {"id": "x6", "nome": "Serviços Financeiros", "direcao": "DEBIT", "valor": -350.37, "n": 4, "n_total": 4, "orcamento": 0}, {"id": "x7", "nome": "Tecnologia e Assinaturas", "direcao": "DEBIT", "valor": -303.59, "n": 6, "n_total": 6, "orcamento": 0}, {"id": "x8", "nome": "Transporte", "direcao": "DEBIT", "valor": -284.12, "n": 5, "n_total": 5, "orcamento": 500}, {"id": "x9", "nome": "Saúde e Bem-estar", "direcao": "DEBIT", "valor": -267.97, "n": 4, "n_total": 4, "orcamento": 0}, {"id": "x10", "nome": "Pet", "direcao": "DEBIT", "valor": -79.9, "n": 1, "n_total": 1, "orcamento": 0}, {"id": "x11", "nome": "Lazer e Entretenimento", "direcao": "DEBIT", "valor": -76, "n": 1, "n_total": 1, "orcamento": 300}, {"id": "x12", "nome": "Receitas", "direcao": "CREDIT", "valor": 6850, "n": 4, "n_total": 4, "orcamento": 0}, {"id": "x13", "nome": "Renda Passiva", "direcao": "CREDIT", "valor": 4.6, "n": 2, "n_total": 2, "orcamento": 0}, {"id": "x14", "nome": "Investimentos", "direcao": "BIDIRECTIONAL", "valor": 0, "n": 0, "n_total": 0, "orcamento": 0}, {"id": "x15", "nome": "Transferências Próprias", "direcao": "BIDIRECTIONAL", "valor": 0, "n": 0, "n_total": 0, "orcamento": 0}, {"id": "x16", "nome": "Outros", "direcao": "BIDIRECTIONAL", "valor": 0, "n": 0, "n_total": 0, "orcamento": 0, "outros": true}]};
-let BANCOS=null, CHEGANDO='', HIST=null;   // BANCOS: contas e cartões (conta.transacoes com extras); CHEGANDO: o banco a caminho; HIST: quantas no histórico todo
+let BANCOS=null, CHEGANDO='', HIST=null;   // BANCOS: contas e cartões (grana.transacoes com extras); CHEGANDO: o banco a caminho; HIST: quantas no histórico todo
 let D=null, ERRO='', periodo=Q.periodo||'CURRENT_MONTH', busca='', oculto=GB.valoresOcultos(), zerAbertas=false;
 const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'';
 const liso=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -280,7 +280,7 @@ function faixaErro(el,msg){const m=el.querySelector('.ds-folha-meio')||el; m.que
 async function salvar(btn,acao,params,msg,desfazer,naoDeu){
   if(btn.hasAttribute('aria-busy')) return false;
   const el=btn.closest('.ds-folha'); if(el) faixaErro(el,''); gira(btn,true);
-  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
+  try{const r=await GB.acao('grana.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
   catch(e){gira(btn,false); if(el&&!/nome/i.test(e.message||'')) faixaErro(el,naoDeu||'Não consegui salvar agora. Nada mudou.'); return e}
 }
 
@@ -331,7 +331,7 @@ function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
   const pede=()=>{clearTimeout(tm); tm=null; const n=inp.value.trim(), d=desc(), meu=++seq;
     if(n.length<2||igual()||(veio&&veio.nome===n&&veio.desc===d)){pensa=false; pinta(); return chegou()}
     pensa=true; pinta();
-    GB.acao('conta.sugerir_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
+    GB.acao('grana.sugerir_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
       if(r&&r.icone){veio={nome:n,desc:d,icone:r.icone}; if(pergunta) duvida=r.certeza===false?n:(d?duvida:'')}
       pinta(); chegou()},()=>{if(meu!==seq) return; pensa=false; pinta(); chegou()})};
   const muda=()=>{seq++; pensa=false; clearTimeout(tm); pinta(); tm=setTimeout(pede,650)};
@@ -344,7 +344,7 @@ function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
     /** a categoria já foi criada ou salva como `nome`: se a IA ainda vai responder, guarda o ícone dela quando chegar */
     depois(nome,feito){if(igual()||pronta()||(!tm&&!pensa)) return; const n=inp.value.trim(), d=desc();
       depois=()=>{if(!(veio&&veio.nome===n&&veio.desc===d)) return; ICONES[nome]=veio.icone;
-        GB.acao('conta.guardar_icone',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
+        GB.acao('grana.guardar_icone',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
       if(tm) pede()}}
 }
 
@@ -364,7 +364,7 @@ function folhaCriar(){
     if((D&&D.categorias||[]).some(o=>liso(o.nome)===liso(nm))) return erro('Já existe uma categoria com esse nome.');
     const btn=el.querySelector('#nOk'); if(btn.hasAttribute('aria-busy')) return; faixaErro(el,''); gira(btn,true);
     const ds=ia.descricao(), ic=ia.icone();
-    let r; try{r=await GB.acao('conta.criar_categoria',{nome:nm,direcao:tipo,...(ds?{descricao:ds}:{}),...(ic?{icone:ic}:{})})}catch(x){r={erro:x.message}}
+    let r; try{r=await GB.acao('grana.criar_categoria',{nome:nm,direcao:tipo,...(ds?{descricao:ds}:{}),...(ic?{icone:ic}:{})})}catch(x){r={erro:x.message}}
     gira(btn,false);
     if(!r||r.erro){const m=(r&&r.erro)||'';
       if(/já existe/i.test(m)) return erro('Já existe uma categoria com esse nome.');
@@ -458,7 +458,7 @@ function folhaOrcamento(c,pronto){
   if(pronto){el.querySelector('#oUm').onclick=()=>{fechaFolha(true); pronto.f(v)}; return}
   el.querySelector('#oUm').onclick=e=>salvar(e.currentTarget,'definir_orcamento',{itens:[{id:c.id,valor:v}]},
     v?`Orçamento de ${c.nome}: ${redondo(v)} por mês`:`${c.nome} ficou sem orçamento`,
-    ()=>GB.acao('conta.definir_orcamento',{itens:[{id:c.id,valor:antes}]}).then(()=>{aviso('Orçamento desfeito'); carregar()}).catch(e=>aviso(e.message||'Não consegui desfazer.')),
+    ()=>GB.acao('grana.definir_orcamento',{itens:[{id:c.id,valor:antes}]}).then(()=>{aviso('Orçamento desfeito'); carregar()}).catch(e=>aviso(e.message||'Não consegui desfazer.')),
     'Não consegui salvar agora. O orçamento continua como estava.');
 }
 
@@ -505,8 +505,8 @@ function telaOrcamentos(){
     f.querySelector('#sSai').onclick=()=>{fechaFolha(true); fechaCheia()}}
   async function salva(){const ok=el.querySelector('#oOk'), M=mudou(); if(!M.length||ok.hasAttribute('aria-busy')) return; gira(ok,true);
     const antes=M.map(c=>({id:c.id,valor:V0[c.id]}));
-    try{await GB.acao('conta.definir_orcamento',{itens:M.map(c=>({id:c.id,valor:V[c.id]}))}); const n=M.length; gira(ok,false); fechaCheia();
-      aviso(n===1?'Orçamento salvo':`${n} orçamentos salvos`,()=>GB.acao('conta.definir_orcamento',{itens:antes}).then(()=>{aviso('Orçamentos desfeitos'); carregar()}).catch(e=>aviso(e.message||'Não consegui desfazer.')))}
+    try{await GB.acao('grana.definir_orcamento',{itens:M.map(c=>({id:c.id,valor:V[c.id]}))}); const n=M.length; gira(ok,false); fechaCheia();
+      aviso(n===1?'Orçamento salvo':`${n} orçamentos salvos`,()=>GB.acao('grana.definir_orcamento',{itens:antes}).then(()=>{aviso('Orçamentos desfeitos'); carregar()}).catch(e=>aviso(e.message||'Não consegui desfazer.')))}
     catch(e){gira(ok,false); falhou=true; pinta(); el.querySelector('#oOk').focus({preventScroll:true})}}
   pinta(); el.querySelector('#oVolta').focus({preventScroll:true});
 }
@@ -557,7 +557,7 @@ let largo=LARGO(); addEventListener('resize',()=>{if(LARGO()!==largo){largo=LARG
 
 let tChega=null, BANCOS_LIDO=false;
 async function bancos(){
-  const [t,o]=await Promise.allSettled([GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:10,extras:1}),GB.dados('conta.bancos',{})]);
+  const [t,o]=await Promise.allSettled([GB.dados('grana.transacoes',{periodo:'ALL_HISTORY',por_pagina:10,extras:1}),GB.dados('grana.bancos',{})]);
   if(t.status==='fulfilled'){BANCOS=(t.value.conexoes||[]).filter(c=>c.grupo!=='manuais'); HIST=t.value.total||0} else {BANCOS=null; HIST=null}   // não deu para saber: segue com os dados dela
   const G=o.status==='fulfilled'?(o.value.bancos_conectados||[]):[];
   BANCOS_NOMES=G.filter(g=>(g.itens||[]).length).map(g=>g.nome); const ch=G.find(g=>g.sincronizando);
@@ -569,14 +569,14 @@ async function carregar(){
     if(!BANCOS_LIDO||CHEGANDO){BANCOS_LIDO=true; await bancos()}
     clearTimeout(tChega); if(CHEGANDO) tChega=setTimeout(carregar,15000);   // o banco a caminho: lê de novo a cada 15 s, e troca quando chegar
     if(semBanco()){D=FICT; return pintar()}
-    D=aplicaIcones(await GB.dados('conta.categorias',{periodo})); pintar()
+    D=aplicaIcones(await GB.dados('grana.categorias',{periodo})); pintar()
   }catch(e){ERRO=e.message||'erro'; D=null; pintar()}
 }
 /* a aba continua viva quando a pessoa troca de tela: ao voltar, lê por trás e só repinta se algo mudou (GB.aoMostrar, no kit) */
 if(GB.aoMostrar) GB.aoMostrar(async()=>{
   if(ERRO||semBanco()) return ()=>{BANCOS_LIDO=false; carregar()};
   if(!D) return;   // a primeira leitura ainda está vindo
-  const p=periodo, d=await GB.dados('conta.categorias',{periodo:p});
+  const p=periodo, d=await GB.dados('grana.categorias',{periodo:p});
   if(p===periodo&&D&&JSON.stringify(d)===JSON.stringify(D)) return;
   return ()=>{if(p!==periodo) return false; D=aplicaIcones(d); ERRO=''; pintar()}
 },{ancora:'data-vai',ocupada:()=>!!CHEIA});

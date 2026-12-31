@@ -149,7 +149,7 @@ function faixaErro(el,msg){const m=el.querySelector('.ds-folha-meio')||el; m.que
 async function salvar(btn,acao,params,msg,desfazer,naoDeu){
   if(btn.hasAttribute('aria-busy')) return false;
   const el=btn.closest('.ds-folha'); if(el) faixaErro(el,''); gira(btn,true);
-  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
+  try{const r=await GB.acao('grana.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
   catch(e){gira(btn,false); if(el&&!/nome/i.test(e.message||'')) faixaErro(el,naoDeu||'Não consegui salvar agora. Nada mudou.'); return e}
 }
 
@@ -193,7 +193,7 @@ function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
   const pede=()=>{clearTimeout(tm); tm=null; const n=inp.value.trim(), d=desc(), meu=++seq;
     if(n.length<2||igual()||(veio&&veio.nome===n&&veio.desc===d)){pensa=false; pinta(); return chegou()}
     pensa=true; pinta();
-    GB.acao('conta.sugerir_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
+    GB.acao('grana.sugerir_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
       if(r&&r.icone){veio={nome:n,desc:d,icone:r.icone}; if(pergunta) duvida=r.certeza===false?n:(d?duvida:'')}
       pinta(); chegou()},()=>{if(meu!==seq) return; pensa=false; pinta(); chegou()})};
   const muda=()=>{seq++; pensa=false; clearTimeout(tm); pinta(); tm=setTimeout(pede,650)};
@@ -206,7 +206,7 @@ function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
     /** a categoria já foi criada ou salva como `nome`: se a IA ainda vai responder, guarda o ícone dela quando chegar */
     depois(nome,feito){if(igual()||pronta()||(!tm&&!pensa)) return; const n=inp.value.trim(), d=desc();
       depois=()=>{if(!(veio&&veio.nome===n&&veio.desc===d)) return; ICONES[nome]=veio.icone;
-        GB.acao('conta.guardar_icone',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
+        GB.acao('grana.guardar_icone',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
       if(tm) pede()}}
 }
 
@@ -381,10 +381,10 @@ function pintar(){
 function pintaLista(){const l=$('#lista'); if(!l) return pintar(); l.innerHTML=lista(); const b=document.querySelector('.tr-escolhendo'); if(b||SEL) pintar()}
 
 /* ── carregar: 50 por vez, mais 50 quando chega perto do fim ── */
-let LOGO={};   // id da conexão → logo do banco (data URL), do conta.bancos
+let LOGO={};   // id da conexão → logo do banco (data URL), do grana.bancos
 async function bancos(cx){
   BANCOS=(cx||[]).filter(c=>c.grupo!=='manuais');
-  try{const o=await GB.dados('conta.bancos',{}), G=o.bancos_conectados||[];
+  try{const o=await GB.dados('grana.bancos',{}), G=o.bancos_conectados||[];
     G.forEach(g=>(g.itens||[]).forEach(i=>{const l=i.logo||g.logo; if(l) LOGO[i.id]=l}));
     BANCOS_NOMES=G.filter(g=>(g.itens||[]).length).map(g=>g.nome); const ch=G.find(g=>g.sincronizando); CHEGANDO=ch?('O '+ch.nome):'';
     if(!BANCOS.length&&G.some(g=>(g.itens||[]).length)&&!ch) BANCOS=null}
@@ -395,21 +395,21 @@ async function carregar(){
   const meu=++seq; ERRO=''; FIM=''; if(!SEMBANCO){D=null; ITENS=[]; pintar()}
   const p={...limpos(),pagina:1,por_pagina:POR}; if(primeira) p.extras=1; if(p.periodo==='CUSTOM') delete p.periodo;
   try{
-    const d=aplicaIcones(await GB.dados('conta.transacoes',p)); if(meu!==seq) return;
+    const d=aplicaIcones(await GB.dados('grana.transacoes',p)); if(meu!==seq) return;
     if(d.conexoes) conexoes=d.conexoes; if(d.etiquetas) etiquetas=d.etiquetas;
     if(primeira||CHEGANDO){await bancos(d.conexoes||conexoes); if(meu!==seq) return}
     primeira=false; SEMBANCO=BANCOS!==null&&!BANCOS.length;
     clearTimeout(tChega); if(SEMBANCO&&CHEGANDO) tChega=setTimeout(carregar,15000);
     const x=SEMBANCO?fict():d; D=x; ITENS=x.itens||[]; cats=x.categorias||cats;
-    if(!ITENS.length&&!nFiltros()&&!F.texto&&HIST===null&&!SEMBANCO){try{HIST=(await GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:10})).total||0}catch(e){HIST=-1} if(meu!==seq) return}
+    if(!ITENS.length&&!nFiltros()&&!F.texto&&HIST===null&&!SEMBANCO){try{HIST=(await GB.dados('grana.transacoes',{periodo:'ALL_HISTORY',por_pagina:10})).total||0}catch(e){HIST=-1} if(meu!==seq) return}
     pintar();
-    if(PRIMEIRA===null&&!SEMBANCO) GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',status:'REVIEWED',por_pagina:10}).then(r=>{PRIMEIRA=!(r&&r.total)}).catch(()=>{PRIMEIRA=false});
+    if(PRIMEIRA===null&&!SEMBANCO) GB.dados('grana.transacoes',{periodo:'ALL_HISTORY',status:'REVIEWED',por_pagina:10}).then(r=>{PRIMEIRA=!(r&&r.total)}).catch(()=>{PRIMEIRA=false});
   }catch(e){if(meu!==seq) return; ERRO=e.message||'erro'; D=null; ITENS=[]; pintar()}
 }
 let indo=false;
 async function mais(){if(indo||!D||D.pagina>=D.paginas||FIM==='erro') return; indo=true; const meu=seq;
   const p={...limpos(),pagina:D.pagina+1,por_pagina:POR}; if(p.periodo==='CUSTOM') delete p.periodo;
-  try{const d=await GB.dados('conta.transacoes',p); if(meu!==seq) return; const ja=new Set(ITENS.map(t=>t.id)); ITENS.push(...(d.itens||[]).filter(t=>!ja.has(t.id))); D.pagina=d.pagina; D.paginas=d.paginas; D.total=d.total}
+  try{const d=await GB.dados('grana.transacoes',p); if(meu!==seq) return; const ja=new Set(ITENS.map(t=>t.id)); ITENS.push(...(d.itens||[]).filter(t=>!ja.has(t.id))); D.pagina=d.pagina; D.paginas=d.paginas; D.total=d.total}
   catch(e){if(meu===seq) FIM='erro'}
   indo=false; if(meu===seq) pintar()}
 
@@ -418,7 +418,7 @@ const pode=()=>{return !SEMBANCO};
 function comecaSel(ids){SEL=new Set(ids); fechaMenu(); if(!LARGO()) GB.esconderBarra(true); pintar()}
 function sai(){if(!SEL) return; SEL=null; if(!LARGO()) GB.esconderBarra(false); pintar()}
 function marca(id){if(!SEL) return comecaSel([id]); SEL.has(id)?SEL.delete(id):SEL.add(id); pintar()}
-async function revisar(L){const r=await GB.acao('conta.revisar',{itens:L.map(x=>({id:x.id,categoria:x.categoria,...(typeof x.score==='number'?{score:x.score}:{})}))}); return (r&&r.semelhantes)||[]}
+async function revisar(L){const r=await GB.acao('grana.revisar',{itens:L.map(x=>({id:x.id,categoria:x.categoria,...(typeof x.score==='number'?{score:x.score}:{})}))}); return (r&&r.semelhantes)||[]}
 const marcaCat=(ids,cat)=>ids.forEach(id=>{const t=porId(id); if(t){t.categoria=cat; t.status='REVIEWED'}});
 /* confirma o palpite. Na primeira vez da pessoa, antes vem a explicação; com parecidas, a folha delas sobe */
 async function confirmar(L,deFolha){
@@ -435,7 +435,7 @@ async function contar(L,fora){
   L=L.filter(t=>!t.ajuste); if(!L.length||!pode()) return;
   const um=L.length===1, onde=L.every(entrou)?'das entradas':'dos gastos', antes=L.map(t=>[t,t.oculta]);
   L.forEach(t=>t.oculta=fora); if(SEL) sai(); else pintaLista();
-  try{await GB.acao('conta.ocultar',{ids:L.map(t=>t.id),ocultar:fora});
+  try{await GB.acao('grana.ocultar',{ids:L.map(t=>t.id),ocultar:fora});
     aviso(fora?(um?`Fora ${onde}`:`${quantas(L.length)} fora da conta`):(um?'Voltou a contar':`${quantas(L.length)} voltaram a contar`),()=>contar(L,!fora))}
   catch(e){antes.forEach(([t,v])=>t.oculta=v); pintaLista(); aviso('Não consegui mudar agora',()=>contar(L,fora),'Tentar de novo')}
 }
@@ -575,15 +575,15 @@ function ficha(t){
   // a anotação guarda sozinha, 0,7 s depois de parar de escrever, e ao sair do campo
   let tA, ult=t.comentario||''; const an=el.querySelector('#an');
   const guarda=async()=>{clearTimeout(tA); const v=an.value.trim(); if(v===ult||!pode()) return; const era=ult; ult=v;
-    try{await GB.acao('conta.comentar',{id:t.id,texto:v}); t.comentario=v; pintaLista(); el.querySelector('#anD').firstElementChild.textContent='Salvo'; el.querySelector('#anC').removeAttribute('data-error')}
+    try{await GB.acao('grana.comentar',{id:t.id,texto:v}); t.comentario=v; pintaLista(); el.querySelector('#anD').firstElementChild.textContent='Salvo'; el.querySelector('#anC').removeAttribute('data-error')}
     catch(e){ult=era; const c=el.querySelector('#anC'); c.setAttribute('data-error',''); el.querySelector('#anD').firstElementChild.innerHTML='<span role="alert">Não consegui salvar. Mude o texto para tentar de novo.</span>'}};
   an.addEventListener('input',()=>{el.querySelector('#anD').lastElementChild.textContent=an.value.length+' de 30'; el.querySelector('#anD').firstElementChild.textContent=''; clearTimeout(tA); tA=setTimeout(guarda,700)});
   an.addEventListener('blur',guarda);
   ligaEtiquetas(el.querySelector('#etq'),[t.id]);
   el.querySelector('#fSw').onclick=async e=>{if(!pode()) return; const s=e.currentTarget, fora=s.getAttribute('aria-checked')==='true'; s.setAttribute('aria-checked',String(!fora)); t.oculta=fora; pintaLista();
-    try{await GB.acao('conta.ocultar',{ids:[t.id],ocultar:fora})}catch(x){t.oculta=!fora; s.setAttribute('aria-checked',String(fora)); pintaLista(); faixaErro(el,'Não consegui mudar agora. Ela continua como estava.')}};
+    try{await GB.acao('grana.ocultar',{ids:[t.id],ocultar:fora})}catch(x){t.oculta=!fora; s.setAttribute('aria-checked',String(fora)); pintaLista(); faixaErro(el,'Não consegui mudar agora. Ela continua como estava.')}};
   const sc=el.querySelector('#fConta'); if(sc) sc.onchange=async()=>{if(!pode()) return; const c=man.find(x=>x.id===sc.value);
-    try{await GB.acao('conta.trocar_conta_manual',{ids:[t.id],conta:sc.value}); t.conta_id=sc.value; t.conta=c?c.nome:t.conta; pintaLista(); aviso(`Agora em ${t.conta}`)}catch(x){sc.value=t.conta_id; faixaErro(el,'Não consegui trocar a conta agora. Ela continua como estava.')}};
+    try{await GB.acao('grana.trocar_conta_manual',{ids:[t.id],conta:sc.value}); t.conta_id=sc.value; t.conta=c?c.nome:t.conta; pintaLista(); aviso(`Agora em ${t.conta}`)}catch(x){sc.value=t.conta_id; faixaErro(el,'Não consegui trocar a conta agora. Ela continua como estava.')}};
   const ap=el.querySelector('#fApaga'); if(ap) ap.onclick=()=>folhaApagar([t.id]);
 }
 /* as etiquetas que todas têm, e um campo para pôr mais uma */
@@ -597,9 +597,9 @@ function ligaEtiquetas(box,ids,comeca=''){let v=comeca, erro='';
       +(outras.length?`<div class="tr-chips">${outras.map(e=>`<button type="button" class="ds-chip" data-size="sm" data-poe-e="${esc(e)}">${I('etiqueta',18)}<span>${esc(e)}</span></button>`).join('')}</div>`:'');
     if(foco){const i=box.querySelector('#etqIn'); i.focus({preventScroll:true}); i.setSelectionRange(v.length,v.length)}};
   const poe=async nome=>{const n=nome.trim().replace(/^#/,''); if(!n) return; if(!RE_ETQ.test(n)){erro='Use só letras, números, espaço e _ &amp; # @ $ * -'; return pinta(true)} if(!pode()) return;
-    try{const r=await GB.acao('conta.etiquetar',{ids,tag:n}), t0=(r&&r.tag)||n; T().forEach(t=>{if(!(t.tags||[]).includes(t0)) t.tags=[...(t.tags||[]),t0]}); if(r&&r.etiquetas) etiquetas=r.etiquetas; v=''; erro=''; pintaLista(); pinta(true)}
+    try{const r=await GB.acao('grana.etiquetar',{ids,tag:n}), t0=(r&&r.tag)||n; T().forEach(t=>{if(!(t.tags||[]).includes(t0)) t.tags=[...(t.tags||[]),t0]}); if(r&&r.etiquetas) etiquetas=r.etiquetas; v=''; erro=''; pintaLista(); pinta(true)}
     catch(e){erro='Não consegui salvar a etiqueta. Tente de novo.'; pinta(true)}};
-  const tira=async e=>{if(!pode()) return; try{const r=await GB.acao('conta.etiquetar',{ids,tag:e,remover:true}); T().forEach(t=>t.tags=(t.tags||[]).filter(x=>x!==e)); if(r&&r.etiquetas) etiquetas=r.etiquetas; erro=''; pintaLista(); pinta()}
+  const tira=async e=>{if(!pode()) return; try{const r=await GB.acao('grana.etiquetar',{ids,tag:e,remover:true}); T().forEach(t=>t.tags=(t.tags||[]).filter(x=>x!==e)); if(r&&r.etiquetas) etiquetas=r.etiquetas; erro=''; pintaLista(); pinta()}
     catch(x){erro='Não consegui salvar a etiqueta. Tente de novo.'; pinta()}};
   box.addEventListener('input',e=>{if(e.target.id!=='etqIn') return; v=e.target.value; erro=''; pinta(true)});
   // o iframe é sandbox sem allow-forms: o submit nunca chega. Enter e o + fazem o mesmo
@@ -648,7 +648,7 @@ function folhaSemelhantes(ids,cat,sim,confirmou){
     if(b.id==='sOrdem') menu(b,ORDENS.filter(o=>!/certeza/.test(o[0])).map(([o,r])=>({rot:r,sel:o===ordem,f:()=>{ordem=o; repinta()}})),'Ordem')});
   function liga(){el.querySelector('#sSo').onclick=so; const o=el.querySelector('#sOk'); if(o) o.onclick=async()=>{if(!pode()) return; gira(o,true); faixaErro(el,'');
     const M=sim.filter(x=>marcadas.has(x.id));
-    try{await GB.acao('conta.revisar',{itens:M.map(x=>({id:x.id,categoria:cat}))}); marcaCat(M.map(x=>x.id),cat); pintaLista(); fechaFolha(); aviso(`${quantas(ids.length+M.length)} em ${cat}`)}
+    try{await GB.acao('grana.revisar',{itens:M.map(x=>({id:x.id,categoria:cat}))}); marcaCat(M.map(x=>x.id),cat); pintaLista(); fechaFolha(); aviso(`${quantas(ids.length+M.length)} em ${cat}`)}
     catch(e){gira(o,false); faixaErro(el,'Não consegui mudar as semelhantes agora. A que você escolheu já está salva.')}}}
   liga()}
 /* só para quem nunca confirmou nada: o que o ✓ faz e para que serve */
@@ -681,7 +681,7 @@ function folhaNova({inicial='',botaoTx='Criar categoria',voltar=null,pronto=null
     if(cats.some(o=>liso(o.nome)===liso(nm))) return erro('Já existe uma categoria com esse nome.'); if(!pode()) return;
     const b=el.querySelector('#nOk'); if(b.hasAttribute('aria-busy')) return; faixaErro(el,''); gira(b,true);
     const ds=ia.descricao(), ic=ia.icone();
-    let r; try{r=await GB.acao('conta.criar_categoria',{nome:nm,direcao:tipo,...(ds?{descricao:ds}:{}),...(ic?{icone:ic}:{})})}catch(x){r={erro:x.message}} gira(b,false);
+    let r; try{r=await GB.acao('grana.criar_categoria',{nome:nm,direcao:tipo,...(ds?{descricao:ds}:{}),...(ic?{icone:ic}:{})})}catch(x){r={erro:x.message}} gira(b,false);
     if(!r||r.erro){const m=(r&&r.erro)||''; if(/já existe/i.test(m)) return erro('Já existe uma categoria com esse nome.');
       return faixaErro(el,/limite/i.test(m)?'Você chegou ao limite de categorias. Apague uma para criar outra.':'Não consegui criar agora. Tente de novo.')}
     const nome=(r.categoria&&r.categoria.nome)||nm; if(ic) ICONES[nome]=ic; ia.depois(nome,()=>pintar()); cats.push({nome,direcao:(r.categoria&&r.categoria.direcao)||tipo,emoji:'',outros:false}); cats.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
@@ -694,7 +694,7 @@ function folhaIA(){
     meio:escolhas('Voltar','ia',J.opcoes.map(o=>[o.desde,'Mais '+o.rotulo,quantas(o.n)]),v),pe:CANCELA+botao('Categorizar','primary','id="iaOk"')});
   el.querySelectorAll('input[name=ia]').forEach(r=>r.onchange=()=>v=r.value);
   el.querySelector('#iaOk').onclick=async e=>{const b=e.currentTarget; gira(b,true); faixaErro(el,'');
-    try{await GB.acao('conta.categorizar_desde',{desde:v}); fechaFolha(); prog={total:(J.opcoes.find(o=>o.desde===v)||{}).n||1,faltam:(J.opcoes.find(o=>o.desde===v)||{}).n||1,_antes:true}; pintar(); setTimeout(progresso,1500)}
+    try{await GB.acao('grana.categorizar_desde',{desde:v}); fechaFolha(); prog={total:(J.opcoes.find(o=>o.desde===v)||{}).n||1,faltam:(J.opcoes.find(o=>o.desde===v)||{}).n||1,_antes:true}; pintar(); setTimeout(progresso,1500)}
     catch(x){gira(b,false); faixaErro(el,'Não consegui começar agora. Tente de novo mais tarde.')}}}
 /* apagar: só o que a pessoa anotou */
 function folhaApagar(ids){
@@ -704,20 +704,20 @@ function folhaApagar(ids){
     meio:M.length<=5?`<div class="tl-pergunta"><section class="ds-list" data-tone="card"><div class="ds-list-linhas">${M.map(t=>`<div class="ds-row" data-tone="default" data-dois><span class="ds-row-texto"><b>${esc(t.descricao)}</b><small>${esc(diaCurto(t.data)+' · '+t.conta)}</small></span><em class="ds-num">${oculto?'R$\u00a0••••':num(Math.abs(t.valor))}</em></div>`).join('')}</div></section></div>`:'',
     pe:CANCELA+botao(um?'Apagar':`Apagar as ${M.length}`,'danger','id="xOk"')});
   el.querySelector('#xOk').onclick=async e=>{const b=e.currentTarget; if(!pode()) return; gira(b,true); faixaErro(el,'');
-    try{await GB.acao('conta.excluir_manuais',{ids:M.map(t=>t.id)}); const fora=new Set(M.map(t=>t.id)); ITENS=ITENS.filter(t=>!fora.has(t.id)); D.total=Math.max(0,D.total-M.length); fechaFolha(); if(SEL){SEL=null; if(!LARGO()) GB.esconderBarra(false)} pintar(); aviso(um?'Transação apagada':`${quantas(M.length)} apagadas`)}
+    try{await GB.acao('grana.excluir_manuais',{ids:M.map(t=>t.id)}); const fora=new Set(M.map(t=>t.id)); ITENS=ITENS.filter(t=>!fora.has(t.id)); D.total=Math.max(0,D.total-M.length); fechaFolha(); if(SEL){SEL=null; if(!LARGO()) GB.esconderBarra(false)} pintar(); aviso(um?'Transação apagada':`${quantas(M.length)} apagadas`)}
     catch(x){gira(b,false); faixaErro(el,um?'Não consegui apagar agora. A transação continua na lista.':'Não consegui apagar agora. As transações continuam na lista.')}}}
 /* trocar a conta de várias anotadas por ela */
 function folhaConta(ids){
   const man=conexoes.filter(c=>c.grupo==='manuais'), T=ids.map(porId).filter(Boolean), eram=[...new Set(T.map(t=>t.conta_id))];
   const el=folha({titulo:`Conta de ${quantas(ids.length)}`,meio:escolhas('Contas manuais','ct',man.map(c=>[c.id,c.nome,'']),eram.length===1?eram[0]:''),fechar:()=>{fechaFolha(); sai()}});
   el.querySelectorAll('input[name=ct]').forEach(r=>r.onchange=async()=>{if(!pode()) return; const c=man.find(x=>x.id===r.value); faixaErro(el,'');
-    try{await GB.acao('conta.trocar_conta_manual',{ids,conta:r.value}); T.forEach(t=>{t.conta_id=r.value; t.conta=c?c.nome:t.conta}); fechaFolha(); sai(); aviso(`${quantas(ids.length)} em ${c?c.nome:'outra conta'}`,null)}
+    try{await GB.acao('grana.trocar_conta_manual',{ids,conta:r.value}); T.forEach(t=>{t.conta_id=r.value; t.conta=c?c.nome:t.conta}); fechaFolha(); sai(); aviso(`${quantas(ids.length)} em ${c?c.nome:'outra conta'}`,null)}
     catch(x){faixaErro(el,'Não consegui trocar a conta agora. Ela continua como estava.')}})}
 
 /* ── a IA trabalhando: o andamento vem do servidor ── */
 let tProg=null;
 async function progresso(){clearTimeout(tProg); if(SEMBANCO) return; const antes=prog&&prog.faltam>0;
-  try{prog=await GB.acao('conta.progresso_da_categorizacao',{})}catch(e){prog=null}
+  try{prog=await GB.acao('grana.progresso_da_categorizacao',{})}catch(e){prog=null}
   if(prog&&prog.faltam>0){tProg=setTimeout(progresso,3000); pintarAvisos()}
   else if(antes){prog=null; aviso('Terminei de categorizar. Confira as sugestões'); carregar()}
   else pintarAvisos()}
@@ -735,7 +735,7 @@ if(GB.aoMostrar) GB.aoMostrar(async()=>{
   if(!D) return;   // a primeira leitura ainda está vindo
   const meu=seq, k=Math.max(1,D.pagina||1), por=k>1?POR*2:POR, n=k>1?Math.ceil(k/2):1;
   const p={...limpos(),por_pagina:por}; if(p.periodo==='CUSTOM') delete p.periodo;
-  const L=[]; for(let i=1;i<=n;i+=4) L.push(...await Promise.all(Array.from({length:Math.min(4,n-i+1)},(_,j)=>GB.dados('conta.transacoes',{...p,pagina:i+j,...(i+j===1?{extras:1}:{})}))));
+  const L=[]; for(let i=1;i<=n;i+=4) L.push(...await Promise.all(Array.from({length:Math.min(4,n-i+1)},(_,j)=>GB.dados('grana.transacoes',{...p,pagina:i+j,...(i+j===1?{extras:1}:{})}))));
   const d=L[0], ja=new Set(), it=L.flatMap(x=>x.itens||[]).filter(t=>!ja.has(t.id)&&ja.add(t.id)), cx=(d.conexoes||[]).length?d.conexoes:conexoes;
   const novo={...d,itens:it,pagina:Math.max(1,Math.ceil(Math.min(n*por,d.total)/POR)),paginas:Math.max(1,Math.ceil(d.total/POR))};
   const cara=(I_,x,c,e,q)=>JSON.stringify([I_,x.total,x.sem_categoria,x.janela,c,e,q]);

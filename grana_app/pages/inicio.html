@@ -219,7 +219,7 @@ function faixaErro(el,msg){const m=el.querySelector('.ds-folha-meio')||el; m.que
 async function salvar(btn,acao,params,msg,desfazer,naoDeu){
   if(btn.hasAttribute('aria-busy')) return false;
   const el=btn.closest('.ds-folha'); if(el) faixaErro(el,''); gira(btn,true);
-  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
+  try{const r=await GB.acao('grana.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
   catch(e){gira(btn,false); if(el&&!/nome/i.test(e.message||'')) faixaErro(el,naoDeu||'Não consegui salvar agora. Nada mudou.'); return e}
 }
 
@@ -349,7 +349,7 @@ function ofPorque(){const s=ofEstado(); if(!s.titulo) return;
 async function ofAtualizar(){
   if(ofPedindo||ofAte>Date.now()||(D&&D.of&&D.of.estado==='atualizando')) return;
   ofPedindo=true; ofRecusa=''; pintarOf();
-  try{const r=await GB.acao('conta.atualizar_bancos',{}); if(D) D.of={...(D.of||{}),estado:'atualizando',iniciado_em:r.iniciado_em||new Date().toISOString(),erro:''}; ofVoltas=0; ofAcompanhar()}
+  try{const r=await GB.acao('grana.atualizar_bancos',{}); if(D) D.of={...(D.of||{}),estado:'atualizando',iniciado_em:r.iniciado_em||new Date().toISOString(),erro:''}; ofVoltas=0; ofAcompanhar()}
   catch(e){ofRecusa=e.message||'O servidor não aceitou o pedido.'; aviso(ofRecusa);
     const q=Date.parse((e.dados||{}).pode_de_novo_em||''); clearTimeout(tAte); ofAte=0;
     if(q>Date.now()){ofAte=q; tAte=setTimeout(()=>{ofAte=0; ofRecusa=''; pintarOf()},Math.min(q-Date.now(),2147483000))}}
@@ -357,10 +357,10 @@ async function ofAtualizar(){
 /* enquanto o servidor diz "atualizando", lê só o status a cada 10 s nos primeiros 15 min e depois a cada 60 s; quando termina,
    relê o painel uma vez e repinta com os números novos */
 function ofAcompanhar(){clearTimeout(tOf); const passo=ofVoltas++<90?10000:60000;
-  tOf=setTimeout(()=>GB.dados('conta.sincronizacao',{}).then(o=>{
+  tOf=setTimeout(()=>GB.dados('grana.sincronizacao',{}).then(o=>{
     if(o.estado==='atualizando'){if(D) D.of={...D.of,...o}; pintarOf(); return ofAcompanhar()}
     if(!o.status_ok) return ofAcompanhar();   // status indisponível agora: não dá a atualização por terminada
-    return GB.dados('conta.resumo',{}).then(d=>{D=aplicaIcones(d); em=Date.now(); pintar(); if(SM) pintaSM();
+    return GB.dados('grana.resumo',{}).then(d=>{D=aplicaIcones(d); em=Date.now(); pintar(); if(SM) pintaSM();
       if(d.of&&d.of.estado!=='erro'&&!(d.of.falhas||[]).length) aviso('Pronto: seus bancos foram atualizados')})}).catch(()=>ofAcompanhar()),passo)}
 setInterval(()=>{if(!document.hidden) pintarOf()},30000);
 
@@ -369,7 +369,7 @@ const BRT_DIA=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',day:
 function carregarMes(off,forcar){
   if(SEMBANCO) return Promise.resolve();
   if(RT.pend[off]) return RT.pend[off]; if(RT.M[off]&&!forcar) return Promise.resolve(RT.M[off]);
-  const p=GB.dados('conta.ritmo_de_gastos',{mes:off,...(off===0?{texto:0}:{})}).then(d=>{if(!RT.prefsOk&&!(d.erros||[]).includes('prefs')){RT.excl=new Set(d.excluidas||[]); RT.prefsOk=true}
+  const p=GB.dados('grana.ritmo_de_gastos',{mes:off,...(off===0?{texto:0}:{})}).then(d=>{if(!RT.prefsOk&&!(d.erros||[]).includes('prefs')){RT.excl=new Set(d.excluidas||[]); RT.prefsOk=true}
       if(d.categorias&&d.categorias.length) RT.cats=d.categorias; return RT.M[off]=d}).catch(e=>RT.M[off]={erro:e.message})
     .finally(()=>{delete RT.pend[off]; if(off===RT.mes) pintaRitmo(); if(G_) pintaGastos()});
   RT.pend[off]=p; return p}
@@ -573,10 +573,10 @@ function janelaSaldo(k){
     if(b.id==='smDeNovo'){SM.pag=1; SM.passado=[]; carregaSM(); return pintaSM()}});
   if(T_.tipo) carregaSM(); pintaSM()}
 function carregaSM(){const S=SM, meu=++S.seq; S.carregando=true; S.erro=false;
-  const p=GB.dados('conta.extrato',{tipo:SM_TXT[S.k].tipo,id:S.sel,pagina:S.pag}).then(d=>{if(SM!==S||meu!==S.seq) return; S.paginas=d.paginas||0; S.passado=S.pag===1?d.passado:S.passado.concat(d.passado); if(S.pag===1) S.futuro=d.futuro||[]});
-  // o ícone da categoria não vem do extrato: vem de conta.transacoes, das mesmas contas
+  const p=GB.dados('grana.extrato',{tipo:SM_TXT[S.k].tipo,id:S.sel,pagina:S.pag}).then(d=>{if(SM!==S||meu!==S.seq) return; S.paginas=d.paginas||0; S.passado=S.pag===1?d.passado:S.passado.concat(d.passado); if(S.pag===1) S.futuro=d.futuro||[]});
+  // o ícone da categoria não vem do extrato: vem de grana.transacoes, das mesmas contas
   if(S.pag===1&&!S.ICX){const ids=(S.sel?[S.sel]:D[S.k].itens.map(x=>x.id)).filter(Boolean).join(',');
-    GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:15,conexoes:ids}).then(d=>{if(SM!==S) return; S.ICX={}; (d.itens||[]).forEach(t=>{S.ICX[liso(t.descricao)+'|'+Math.round(t.valor*100)]=t.categoria}); pintaSM()}).catch(()=>{})}
+    GB.dados('grana.transacoes',{periodo:'ALL_HISTORY',por_pagina:15,conexoes:ids}).then(d=>{if(SM!==S) return; S.ICX={}; (d.itens||[]).forEach(t=>{S.ICX[liso(t.descricao)+'|'+Math.round(t.valor*100)]=t.categoria}); pintaSM()}).catch(()=>{})}
   p.catch(()=>{if(SM===S&&meu===S.seq) S.erro=true}).finally(()=>{if(SM!==S||meu!==S.seq) return; S.carregando=false; pintaSM()})}
 function pintaSM(){if(!SM) return; const el=document.querySelector('#sm'); if(!el) return; const S=SM, k=S.k, T_=SM_TXT[k], G=D[k], LG=D.logos||{}, wide=LARGO();
   const itens=[...G.itens].sort(k==='cartoes'?(a,b)=>(b.usado-a.usado):(a,b)=>(b.saldo||0)-(a.saldo||0));
@@ -616,7 +616,7 @@ function janelaGastos(dentro){G_={cat:dentro,falhou:false,sujo:false};
 function pintaGastos(novo){if(!G_) return; const off=RT.mes, M=RT.M[off], T=M&&M.tx, m=mesDe(off), wide=LARGO();
   const de=t=>t.categoria||SEM_CAT, soma=X=>X.filter(t=>!t.oculta).reduce((s,t)=>s+t.valor,0);
   const olho=`<button type="button" class="ds-icon-button" data-variant="ghost" aria-label="${oculto?'Mostrar valores':'Esconder valores'}" data-olho>${I(oculto?'esconder':'ver',23)}</button>`;
-  const fechar=()=>{const g=G_; G_=null; fechaFolha(); if(g&&g.sujo){RT.M={}; carregarMes(RT.mes,true); GB.dados('conta.resumo',{}).then(x=>{D=aplicaIcones(x); pintar()}).catch(()=>{})}};
+  const fechar=()=>{const g=G_; G_=null; fechaFolha(); if(g&&g.sujo){RT.M={}; carregarMes(RT.mes,true); GB.dados('grana.resumo',{}).then(x=>{D=aplicaIcones(x); pintar()}).catch(()=>{})}};
   const veio=(conteudo,vazio_)=>!T?(M&&!RT.pend[off]&&(M.erro||!M.tx)?banner('Não consegui ler as transações agora.','gDeNovo'):`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando transações</span><div aria-hidden="true"><div class="ds-list-linhas">${[58,72,46,64,52,68].map(w=>`<div class="ds-row" data-dois>${sk('40px','40px','tile')}<span class="ds-row-texto">${sk(w+'%')}${sk('34%')}</span>${sk('52px')}</div>`).join('')}</div></div></div>`):!T.length?vazio(vazio_):conteudo;
   let el, tit, sub='', meio, alto_='', pe='', voltar=null;
   if(G_.cat!==undefined){const cat=G_.cat, X=(T||[]).filter(t=>cat?de(t)===cat:!RT.excl.has(de(t))).sort((a,b)=>b.data.localeCompare(a.data)), fora=X.filter(t=>t.oculta).length;
@@ -645,11 +645,11 @@ function pintaGastos(novo){if(!G_) return; const off=RT.mes, M=RT.M[off], T=M&&M
 }
 async function tiraDaSoma(novo){const antes=new Set(RT.excl), meu=++RT.seq; RT.excl=novo; G_.falhou=false; pintaRitmo(); pintaGastos();
   const M=RT.M[RT.mes]; if(novo.size&&M&&(!M.tx||!M.tx_ant)) carregarMes(RT.mes,true);
-  try{await GB.acao('conta.tirar_do_ritmo',{categorias:[...novo]})}
+  try{await GB.acao('grana.tirar_do_ritmo',{categorias:[...novo]})}
   catch(e){if(meu!==RT.seq) return; RT.excl=antes; if(G_) G_.falhou=true; pintaRitmo(); pintaGastos()}}
 const txDe=id=>((RT.M[RT.mes]||{}).tx||[]).find(t=>t.id===id);
 async function contar(id,volta){const t=txDe(id); if(!t) return; const novo=volta!=null?volta:!t.oculta; t.oculta=novo; pintaGastos(); pintaRitmo();
-  try{await GB.acao('conta.ocultar',{ids:[id],ocultar:novo}); if(G_) G_.sujo=true; aviso(novo?'Fora dos gastos':'Voltou a contar',()=>contar(id,!novo))}
+  try{await GB.acao('grana.ocultar',{ids:[id],ocultar:novo}); if(G_) G_.sujo=true; aviso(novo?'Fora dos gastos':'Voltou a contar',()=>contar(id,!novo))}
   catch(e){t.oculta=!novo; pintaGastos(); pintaRitmo(); aviso('Não consegui mudar agora',()=>contar(id,novo),'Tentar de novo')}}
 /* trocar a categoria: a mesma folha de Transações (as categorias em desenho, com as semelhantes depois). A seta volta para a lista */
 function trocaCategoria(id){const t=txDe(id); if(!t) return; let q=''; const cats=RT.cats||[], ent=false;   /* a janela do ritmo só tem gastos (o valor vem positivo) */
@@ -663,7 +663,7 @@ function trocaCategoria(id){const t=txDe(id); if(!t) return; let q=''; const cat
   el.querySelector('#cBusca').addEventListener('input',e=>{q=e.target.value; el.querySelector('.ds-folha-meio').innerHTML=meio()});
   el.querySelector('.ds-folha-meio').addEventListener('click',async e=>{const b=e.target.closest('[data-c]'); if(!b) return; const nova=b.dataset.c; if(nova===t.categoria) return pintaGastos(true);
     el.setAttribute('aria-busy','true'); const antes=t.categoria;
-    try{const r=await GB.acao('conta.revisar',{itens:[{id,categoria:nova}]}); t.categoria=nova; if(G_) G_.sujo=true; pintaRitmo();
+    try{const r=await GB.acao('grana.revisar',{itens:[{id,categoria:nova}]}); t.categoria=nova; if(G_) G_.sujo=true; pintaRitmo();
       const sim=(r&&r.semelhantes)||[]; if(sim.length) return semelhantes(t,nova,sim);
       pintaGastos(true); aviso(G_&&G_.cat&&G_.cat!==nova?`Foi para ${nova} e saiu desta lista`:`Agora em ${nova}`)}
     catch(x){t.categoria=antes; el.removeAttribute('aria-busy'); faixaErro(el,'Não consegui trocar a categoria agora. Ela continua como estava.')}})}
@@ -673,7 +673,7 @@ function semelhantes(t,cat,sim){const marc=new Set(sim.map(x=>x.id)), k=sim.leng
   const so=()=>{pintaGastos(true); aviso(`Agora em ${cat}`)};
   const el=folha({titulo:`Mais ${k} ${k===1?'semelhante':'semelhantes'}`,sub:`Também ${k===1?'vai':'vão'} para ${cat}?`,grande:true,meio:meio(),pe:pe(),fechar:so});
   const liga=()=>{el.querySelector('#sSo').onclick=so; const o=el.querySelector('#sOk'); if(o) o.onclick=async()=>{gira(o,true); faixaErro(el,''); const L=sim.filter(x=>marc.has(x.id));
-    try{await GB.acao('conta.revisar',{itens:L.map(x=>({id:x.id,categoria:cat}))}); L.forEach(x=>{const y=txDe(x.id); if(y) y.categoria=cat}); pintaRitmo(); pintaGastos(true); aviso(`${quantas(L.length+1)} em ${cat}`)}
+    try{await GB.acao('grana.revisar',{itens:L.map(x=>({id:x.id,categoria:cat}))}); L.forEach(x=>{const y=txDe(x.id); if(y) y.categoria=cat}); pintaRitmo(); pintaGastos(true); aviso(`${quantas(L.length+1)} em ${cat}`)}
     catch(x){gira(o,false); faixaErro(el,'Não consegui mudar as semelhantes agora. A que você escolheu já está salva.')}}};
   const repinta=()=>{el.querySelector('.ds-folha-meio').innerHTML=meio(); el.querySelector('footer').innerHTML=pe(); liga()};
   el.querySelector('.ds-folha-meio').addEventListener('change',e=>{const id=e.target.dataset.s; if(!id) return; e.target.checked?marc.add(id):marc.delete(id); el.querySelector('footer').innerHTML=pe(); el.querySelector('#sTodas').textContent=marc.size===k?'Tirar todas':`Marcar todas (${k})`; liga()});
@@ -683,12 +683,12 @@ function semelhantes(t,cat,sim){const marc=new Set(sim.map(x=>x.id)), k=sim.leng
 /* ── carregar ── */
 let BANCOS_NOMES=null, tChega=null;
 const aplicaIcones=d=>{if(d&&d.icones&&typeof d.icones==='object') ICONES=d.icones; return d};
-async function bancosOF(){try{const o=await GB.dados('conta.bancos',{}), G=o.bancos_conectados||[];
+async function bancosOF(){try{const o=await GB.dados('grana.bancos',{}), G=o.bancos_conectados||[];
   BANCOS_NOMES=G.filter(g=>(g.itens||[]).length).map(g=>g.nome); const ch=G.find(g=>g.sincronizando); CHEGANDO=ch?('O '+ch.nome):''; return G}catch(e){return null}}
 async function carregar(){
   ERRO=''; D=null; pintar();
   try{
-    const d=aplicaIcones(await GB.dados('conta.resumo',{}));
+    const d=aplicaIcones(await GB.dados('grana.resumo',{}));
     {const f=document.getElementById('gb-vivo'), t=f?f.textContent.trim():''; ANTIGO=f&&f.classList.contains('velho')&&/^Mostrando os números/.test(t)?t:''}
     if(d&&d.conectado===false&&d.motivo) throw new Error(d.motivo);
     const vazio_=d&&d.contas&&!(d.contas.itens||[]).filter(x=>!x.manual).length&&!(d.cartoes.itens||[]).length&&!(d.investimentos.itens||[]).length;
@@ -698,7 +698,7 @@ async function carregar(){
     D=SEMBANCO?fict():d; em=Date.now();
     // o banco veio sem movimento: nem no histórico todo há transação
     if(!SEMBANCO&&!(d.ritmo&&(d.ritmo.accumulatedSpend||d.ritmo.lastMonthTotal))&&!(d.categorias&&d.categorias.top.length)){
-      try{const h=await GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:10}); HIST=h.total||0; if(!HIST&&!BANCOS_NOMES) await bancosOF()}catch(e){HIST=null}}
+      try{const h=await GB.dados('grana.transacoes',{periodo:'ALL_HISTORY',por_pagina:10}); HIST=h.total||0; if(!HIST&&!BANCOS_NOMES) await bancosOF()}catch(e){HIST=null}}
     pintar(); if(!SEMBANCO){carregarMes(0); if(d.of&&d.of.estado==='atualizando'){ofVoltas=0; ofAcompanhar()}}
   }catch(e){ERRO=e.message||'erro'; D=null; pintar()}
 }
@@ -712,7 +712,7 @@ if(GB.aoMostrar) GB.aoMostrar(async()=>{
   if(ERRO) return ()=>{carregar()};
   if(!D) return;   // a primeira leitura ainda está vindo
   const era=D, mes=RT.mes, exc=RT.seq;
-  const [d,r]=await Promise.all([GB.dados('conta.resumo',{}),SEMBANCO?null:GB.dados('conta.ritmo_de_gastos',{mes,...(mes===0?{texto:0}:{})}).catch(()=>null)]);
+  const [d,r]=await Promise.all([GB.dados('grana.resumo',{}),SEMBANCO?null:GB.dados('grana.ritmo_de_gastos',{mes,...(mes===0?{texto:0}:{})}).catch(()=>null)]);
   if(d.conectado===false) throw new Error(d.motivo||'erro');
   if(SEMBANCO){const tem=(d.contas&&d.contas.itens||[]).some(x=>!x.manual)||(d.cartoes&&d.cartoes.itens||[]).length||(d.investimentos&&d.investimentos.itens||[]).length;
     const G=tem?null:await bancosOF(); return tem||CHEGANDO||(G||[]).some(g=>(g.itens||[]).length)?()=>{carregar()}:undefined}

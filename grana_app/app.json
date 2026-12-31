@@ -42,37 +42,37 @@
   }
  ],
  "services": [
-  "conta.resumo",
-  "conta.transacoes",
-  "conta.categorias",
-  "conta.ritmo_de_gastos",
-  "conta.extrato",
-  "conta.bancos",
-  "conta.sincronizacao"
+  "grana.resumo",
+  "grana.transacoes",
+  "grana.categorias",
+  "grana.ritmo_de_gastos",
+  "grana.extrato",
+  "grana.bancos",
+  "grana.sincronizacao"
  ],
  "actions": [
-  "conta.revisar",
-  "conta.ocultar",
-  "conta.comentar",
-  "conta.etiquetar",
-  "conta.excluir_manuais",
-  "conta.trocar_conta_manual",
-  "conta.categorizar_desde",
+  "grana.revisar",
+  "grana.ocultar",
+  "grana.comentar",
+  "grana.etiquetar",
+  "grana.excluir_manuais",
+  "grana.trocar_conta_manual",
+  "grana.categorizar_desde",
   {
-   "name": "conta.progresso_da_categorizacao",
+   "name": "grana.progresso_da_categorizacao",
    "changes": false
   },
-  "conta.criar_categoria",
-  "conta.editar_categoria",
-  "conta.excluir_categoria",
-  "conta.mover_categoria",
-  "conta.definir_orcamento",
+  "grana.criar_categoria",
+  "grana.editar_categoria",
+  "grana.excluir_categoria",
+  "grana.mover_categoria",
+  "grana.definir_orcamento",
   {
-   "name": "conta.sugerir_icone",
+   "name": "grana.sugerir_icone",
    "changes": false
   },
-  "conta.guardar_icone",
-  "conta.tirar_do_ritmo",
-  "conta.atualizar_bancos"
+  "grana.guardar_icone",
+  "grana.tirar_do_ritmo",
+  "grana.atualizar_bancos"
  ]
 }
