@@ -1,0 +1,6 @@
+name: app-grana-smart
+version: 0.1.0
+description: "Início, Transações e Categorias da sua conta."
+author: Grana Capital
+kind: standalone
+provides_tools: []

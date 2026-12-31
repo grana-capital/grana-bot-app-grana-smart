@@ -1,0 +1,86 @@
+{
+ "id": "grana-smart",
+ "name": "Grana Smart",
+ "category": "Finanças",
+ "about": "As telas da sua conta: Início, com saldos e ritmo de gastos, Transações e Categorias. Você pode pedir mudanças em qualquer uma delas pela conversa.",
+ "access": [
+  "Seus saldos, transações e categorias do Grana Smart. As telas também gravam o que você edita nelas, como categoria, comentário e orçamento."
+ ],
+ "limits": "Não movimenta dinheiro.",
+ "pages": [
+  {
+   "file": "inicio.html",
+   "title": "Início",
+   "name": "Início",
+   "summary": "Saldos, ritmo de gastos, categorias e parcelas.",
+   "menu": {
+    "icon": "inicio"
+   },
+   "header": false
+  },
+  {
+   "file": "transacoes.html",
+   "title": "Transações",
+   "name": "Transações",
+   "summary": "Lista de transações, com filtros e edição.",
+   "menu": {
+    "group": "Extrato",
+    "icon": "transacoes"
+   },
+   "header": false
+  },
+  {
+   "file": "categorias.html",
+   "title": "Categorias",
+   "name": "Categorias",
+   "summary": "Gasto por categoria e orçamentos.",
+   "menu": {
+    "group": "Extrato",
+    "icon": "categorias"
+   },
+   "header": false
+  }
+ ],
+ "actions": [
+  "conta.semelhantes",
+  "conta.revisar",
+  "conta.ocultar",
+  "conta.comentar",
+  "conta.etiqueta",
+  "conta.excluir_manuais",
+  "conta.criar_categoria",
+  "conta.categorizar_desde",
+  {
+   "name": "conta.progresso",
+   "changes": false
+  },
+  "conta.conta_manual",
+  "conta.ritmo_excluir",
+  "conta.of_atualizar",
+  "conta.cat_editar",
+  "conta.cat_orcamento",
+  "conta.cat_mover",
+  "conta.cat_excluir",
+  {
+   "name": "conta.cat_icone",
+   "changes": false
+  },
+  "conta.cat_icone_guardar",
+  {
+   "name": "conta.sb_ver",
+   "changes": false
+  },
+  {
+   "name": "conta.sb_vista",
+   "changes": false
+  },
+  {
+   "name": "conta.sb_fechar",
+   "changes": false
+  },
+  {
+   "name": "conta.sb_conectar",
+   "changes": false
+  }
+ ]
+}

@@ -1,0 +1,646 @@
+<!-- gb:ds pecas=Icon,IconButton,Button,ButtonDock,Card,Ring,CategoryCard,BudgetBar,MoneyValue,ListGroup,Menu,SearchField,FilterButton,Header,DetailHeader,BottomSheet,TextField,SegmentedControl,RadioGroup,Select,Slider,TileGrid,EmptyState,Skeleton,Banner,Snackbar icones=interface,categoria -->
+<!-- Categorias: gastos, orçamentos e edição das categorias. Os dados vêm do servidor (GB.dados) e as edições vão por GB.acao. -->
+<style>
+/* a faixa do kit só aparece com números antigos, como em produção */
+.gb-vivo:not(.velho){display:none}
+.gb-vivo.velho{margin:var(--ds-space-16) var(--ds-space-16) 0}
+/* só onde cada coisa fica: cor, letra e canto vêm das peças */
+html:has(.ct),html:has(.ct) body.gb{background:var(--ds-background)}
+html body.gb{max-width:none;padding:0!important}
+.ct p{max-width:none}
+.ct section,.ct article{margin-top:0}
+.ct .tl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-16);padding:var(--ds-space-8) var(--ds-space-16) 128px;/* livre: a barra de baixo e o degradê dela, para o último item parar antes */}
+.ct-largo .tl{max-width:1200px;margin:0 auto;padding:var(--ds-space-20) var(--ds-space-32) var(--ds-space-32)}
+.ct-acoes{display:flex;align-items:center;gap:var(--ds-space-4)}
+.ct-busca{position:sticky;z-index:4;top:0;display:flex;gap:var(--ds-space-8);margin:calc(-1 * var(--ds-space-8)) 0;padding:var(--ds-space-8) 0;background:var(--ds-background)}
+.ct-busca>div{flex:1;min-width:0}
+.ct-largo .ct-busca>div{flex:0 1 360px}
+.ct-validar{display:grid;gap:var(--ds-space-12)}
+.ct-validar>div{display:flex;flex-wrap:wrap;justify-content:space-between}
+.ct-largo .ct-validar{grid-template-columns:1fr auto;align-items:center}
+.ct-largo .ct-validar>div{gap:var(--ds-space-24)}
+.ct-grupo{display:grid;gap:0}
+.ct-grupo h2{margin:0;padding:var(--ds-space-8) var(--ds-space-4) var(--ds-space-10);font:var(--ds-type-title-large);letter-spacing:var(--ds-tracking-title-large);color:var(--ds-text)}
+.ct-largo .ct-grupo h2{font:var(--ds-type-label-large);letter-spacing:var(--ds-tracking-label-large)}
+.ct-grupo>h2 small{margin-left:var(--ds-space-4);font:var(--ds-type-body-medium);letter-spacing:var(--ds-tracking-body-medium);color:var(--ds-text-subtlest)}
+.ct-grupo>h2>button{position:relative;display:flex;align-items:baseline;gap:var(--ds-space-6);padding:0;text-align:left;font:inherit;letter-spacing:inherit;color:inherit}
+.ct-grupo>h2>button::after{content:"";position:absolute;inset:-10px 0}
+.ct-grupo>h2>button>:last-child{align-self:center;color:var(--ds-icon-subtle);transition:transform var(--ds-duration-state) var(--ds-easing-out)}
+.ct-grupo>h2>button[aria-expanded='true']>:last-child{transform:rotate(180deg)}
+.ct-grade{display:grid;gap:var(--ds-space-10)}
+.ct-largo .ct-grade{grid-template-columns:repeat(auto-fill,minmax(264px,1fr));gap:var(--ds-space-12)}
+.ct-janela{position:fixed;z-index:6;inset:0}
+.ct-rotulo{display:grid;gap:var(--ds-space-8);font:var(--ds-type-label-medium);font-weight:var(--ds-weight-medium);letter-spacing:var(--ds-tracking-label-medium);color:var(--ds-text-subtle)}
+.ct-cheia{position:fixed;z-index:5;inset:0;overflow:auto;overscroll-behavior:contain;background:var(--ds-background)}
+.ct-cheia .tl{gap:var(--ds-space-24);padding:0 var(--ds-space-16) var(--ds-space-32)}
+.ct-largo .ct-cheia .tl{max-width:720px;padding:var(--ds-space-8) var(--ds-space-32) var(--ds-space-32)}
+.ct-cheia>.ct-cheia-alto{position:sticky;top:0;z-index:1;background:var(--ds-background)}
+.ct-cheia [data-g] input[type=range]{pointer-events:none}
+.ct-cheia [data-g]{position:relative}
+.ct-pega{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;/* livre: metade da área de toque de 44, para a alça ficar centrada na bolinha */border-radius:50%;touch-action:pan-y;cursor:grab}   /* a alça em cima da bolinha: só ela arrasta; rolar por cima da trilha não muda nada */
+.ct-cheia{display:flex;flex-direction:column}
+.ct-cheia .tl{flex:1}
+.ct-nome{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ds-space-12)}   /* o ícone que nasce do nome, ao lado do campo */
+.ct-nome>span{align-self:start;margin-top:calc(1lh + var(--ds-space-8) - 1px);/* livre: o ícone tem 52 e o campo, 50; assim os dois ficam centrados */font:var(--ds-type-label-medium)}
+.ct-nome>span[data-pula]{animation:ct-nasce var(--ds-duration-enter) var(--ds-easing-out)}
+@keyframes ct-nasce{from{transform:scale(.72)}}
+@media (prefers-reduced-motion:reduce){.ct-nome>span[data-pula]{animation:none}}
+.ct-nome>span[data-pensa]{animation:ct-pensa 1.6s ease-in-out infinite;/* livre: a volta de um laço */}   /* a IA está vendo: as estrelas respiram no lugar da etiqueta */
+@keyframes ct-pensa{50%{opacity:.45;/* livre: o fundo da respiração, que é um laço */}}
+.ct-duvida{display:grid;grid-template-rows:1fr;animation:ct-abre var(--ds-duration-enter) var(--ds-easing-out)}   /* a pergunta embaixo do nome abre empurrando o resto */
+.ct-duvida>div{min-height:0;padding-top:var(--ds-space-16);overflow:hidden}
+@keyframes ct-abre{from{grid-template-rows:0fr;opacity:0}}
+@media (prefers-reduced-motion:reduce){.ct-nome>span[data-pensa],.ct-duvida{animation:none}}
+.ct-olhar{display:grid;grid-template-columns:minmax(0,1fr);gap:inherit;isolation:isolate}   /* sem banco: os fictícios atrás e o convite no pé */
+.ct .tl:has(>[data-convite]){padding-bottom:0}
+.ct-largo .tl:has(>[data-convite]){min-height:100vh;align-content:start}
+.ct-salvar{position:sticky;bottom:0;z-index:2;display:grid;gap:var(--ds-space-10);margin-top:auto;padding-top:var(--ds-space-10);background:var(--ds-background)}   /* o pé dos orçamentos: só aparece quando há o que salvar */
+.ct-largo .ct-salvar{padding-bottom:var(--ds-space-20)}
+.ct-aviso{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(96px + max(env(safe-area-inset-bottom), var(--gb-sab, 0px)));display:flex;justify-content:center;pointer-events:none}
+.ct-aviso>*{pointer-events:auto}
+.ct-largo .ct-aviso{bottom:24px}
+</style>
+
+<div class="ds ct" id="ct"><div class="tl" id="tl"></div></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s), esc=GB.esc, num=(v,d=2)=>GB.num(v,d);
+if(!document.documentElement.dataset.tema) document.documentElement.dataset.tema='escuro';
+const Q=GB.params;
+/* sem banco não é vazio: os dados fictícios, fixos aqui, sem pedir nada ao servidor */
+const FICT={periodo:'CURRENT_MONTH',fator:1,sem_categoria:9,revisao:{maiores:.36,recentes:.03,todas:.07},categorias:[{"id": "x0", "nome": "Moradia", "direcao": "DEBIT", "valor": -2803.42, "n": 5, "n_total": 5, "orcamento": 0}, {"id": "x1", "nome": "Educação", "direcao": "DEBIT", "valor": -1070, "n": 2, "n_total": 2, "orcamento": 0}, {"id": "x2", "nome": "Compras", "direcao": "DEBIT", "valor": -906.59, "n": 8, "n_total": 8, "orcamento": 500}, {"id": "x3", "nome": "Mercado", "direcao": "DEBIT", "valor": -752.28, "n": 5, "n_total": 5, "orcamento": 1000}, {"id": "x4", "nome": "Alimentação", "direcao": "DEBIT", "valor": -511.1, "n": 10, "n_total": 10, "orcamento": 600}, {"id": "x5", "nome": "Serviços Profissionais", "direcao": "DEBIT", "valor": -405, "n": 2, "n_total": 2, "orcamento": 0}, {"id": "x6", "nome": "Serviços Financeiros", "direcao": "DEBIT", "valor": -350.37, "n": 4, "n_total": 4, "orcamento": 0}, {"id": "x7", "nome": "Tecnologia e Assinaturas", "direcao": "DEBIT", "valor": -303.59, "n": 6, "n_total": 6, "orcamento": 0}, {"id": "x8", "nome": "Transporte", "direcao": "DEBIT", "valor": -284.12, "n": 5, "n_total": 5, "orcamento": 500}, {"id": "x9", "nome": "Saúde e Bem-estar", "direcao": "DEBIT", "valor": -267.97, "n": 4, "n_total": 4, "orcamento": 0}, {"id": "x10", "nome": "Pet", "direcao": "DEBIT", "valor": -79.9, "n": 1, "n_total": 1, "orcamento": 0}, {"id": "x11", "nome": "Lazer e Entretenimento", "direcao": "DEBIT", "valor": -76, "n": 1, "n_total": 1, "orcamento": 300}, {"id": "x12", "nome": "Receitas", "direcao": "CREDIT", "valor": 6850, "n": 4, "n_total": 4, "orcamento": 0}, {"id": "x13", "nome": "Renda Passiva", "direcao": "CREDIT", "valor": 4.6, "n": 2, "n_total": 2, "orcamento": 0}, {"id": "x14", "nome": "Investimentos", "direcao": "BIDIRECTIONAL", "valor": 0, "n": 0, "n_total": 0, "orcamento": 0}, {"id": "x15", "nome": "Transferências Próprias", "direcao": "BIDIRECTIONAL", "valor": 0, "n": 0, "n_total": 0, "orcamento": 0}, {"id": "x16", "nome": "Outros", "direcao": "BIDIRECTIONAL", "valor": 0, "n": 0, "n_total": 0, "orcamento": 0, "outros": true}]};
+let BANCOS=null, CHEGANDO='', HIST=null;   // BANCOS: contas e cartões (painel_transacoes com extras); CHEGANDO: o banco a caminho; HIST: quantas no histórico todo
+let D=null, ERRO='', periodo=Q.periodo||'CURRENT_MONTH', busca='', oculto=/[?&]oculto=1/.test(location.search), zerAbertas=false;
+const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'';
+const liso=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const post=m=>{try{parent.postMessage(m,'*')}catch(e){}};
+const ir=(tela,params)=>GB.ir(['inicio','transacoes','categorias'].includes(tela)?tela:'#'+tela,params);
+const plural=(n,um,v)=>n===1?'1 '+um:num(n,0)+' '+v, quantas=n=>plural(n,'transação','transações');
+const reais=v=>'R$\u00a0'+num(Math.abs(v)), redondo=v=>'R$\u00a0'+num(Math.round(v),0);
+
+/* ── ícones: os desenhos, embutidos na página ── */
+const IC=window.GB_ICONES||{interface:{},categoria:{}}, LISTA=window.GB_CATEGORIAS||[];
+const svg=(p,n)=>(IC[p]||{})[n]||'';
+const I=(n,s,p='interface')=>`<span class="ds-icon" style="width:${s}px;height:${s}px">${svg(p,n)}</span>`;
+function iconePorNome(nome){ // icones/por-nome.js
+  const s=liso(nome), igual=LISTA.find(c=>liso(c.rotulo)===s); if(igual) return igual.nome;
+  let g=null;
+  for(const c of LISTA){const a=c.palavras&&s.match(new RegExp(`\\b(?:${c.palavras.replaceAll('*','\\w*')})\\b`)); if(!a) continue;
+    const x={nome:c.nome,geral:!!c.geral,onde:a.index,tam:a[0].length}; if(!g||(g.geral-x.geral||g.onde-x.onde||x.tam-g.tam)>0) g=x}
+  return g?g.nome:'sem-categoria'}
+function tile(c,s,ajuda){
+  const n=ajuda?null:(c.outros?'outros':ICONES[c.nome]||iconePorNome(c.nome)), a=n?((LISTA.find(x=>x.nome===n)||{}).area||'none'):'none', is=Math.round(s*.53);
+  return `<span class="ds-tile" style="width:${s}px;height:${s}px;background:var(--ds-area-${a});color:var(--ds-area-${a}-icon)">${n?I(n,is,'categoria'):I('ajuda',is)}</span>`}
+const dinheiro=v=>`<span class="ds-money" data-size="inline"><span aria-hidden="true">${oculto?'••••':num(Math.abs(v))}</span><span class="ds-so-leitor">${oculto?'Valor escondido':reais(v)}</span></span>`;
+
+/* ── período ── */
+const ROT={CURRENT_MONTH:'Mês atual',LAST_MONTH:'Mês passado',TWO_MONTHS_AGO:'Há 2 meses',THREE_MONTHS_AGO:'Há 3 meses',LAST_7_DAYS:'Últimos 7 dias',LAST_30_DAYS:'Últimos 30 dias',LAST_6_MONTHS:'Últimos 6 meses',LAST_12_MONTHS:'Últimos 12 meses',ALL_HISTORY:'Todo o histórico'};
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'], ab=m=>MES[m].slice(0,3);
+function datas(p){
+  const h=new Date(), d=h.getDate(), m=h.getMonth(), y=h.getFullYear();
+  const mes=k=>{const a=new Date(y,m-k,1), f=k?new Date(y,m-k+1,0).getDate():d; return `1 a ${f} de ${MES[a.getMonth()]}`};
+  const desde=dt=>dt.getMonth()===m&&dt.getFullYear()===y?`${dt.getDate()} a ${d} de ${MES[m]}`:`${dt.getDate()} ${ab(dt.getMonth())} a ${d} ${ab(m)}`;
+  return {CURRENT_MONTH:mes(0),LAST_MONTH:mes(1),TWO_MONTHS_AGO:mes(2),THREE_MONTHS_AGO:mes(3),LAST_7_DAYS:desde(new Date(y,m,d-7)),
+    LAST_30_DAYS:desde(new Date(y,m,d-30)),LAST_6_MONTHS:desde(new Date(y,m-6,d)),LAST_12_MONTHS:`desde ${d} ${ab(m)} ${y-1}`,ALL_HISTORY:''}[p]||''}
+function trocaPeriodo(p){periodo=p; GB.ir('',{periodo},{trocar:true}); carregar()}
+
+/* ── orçamento no período (o mesmo de hoje: vezes os meses, convite só num mês inteiro sem ninguém com orçamento) ── */
+const COMPLETO=['CURRENT_MONTH','LAST_MONTH','TWO_MONTHS_AGO','THREE_MONTHS_AGO'];
+function modoOrc(){if(!D||D.periodo==='ALL_HISTORY'||!D.fator) return 'hidden';
+  if((D.categorias||[]).some(c=>c.orcamento>0)) return 'show'; return COMPLETO.includes(D.periodo)?'invite':'hidden'}
+const faixa=(g,l)=>{const pc=Math.round(g/l*100); return {pc,tom:pc<=50?'ok':pc<=89?'warning':'danger'}};
+function barra(c,g,l){const {pc,tom}=faixa(g,l), passou=g>l;
+  return `<span class="ds-limite" data-tom="${tom}"><span role="meter" aria-label="Orçamento de ${esc(c.nome)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pc,100)}" aria-valuetext="${passou?pc+'%: passou do limite':pc+'%'}"${passou?' data-passou':''}><i style="width:${passou?100/(g/l):g/l*100}%"></i><i></i></span><em>${pc}%</em></span>`}
+
+/* ── a tela ── */
+function cartao(c){
+  const modo=modoOrc(), lim=modo==='show'&&c.valor<0&&c.orcamento?Math.round(c.orcamento*(D.fator||1)*100)/100:0, g=Math.abs(c.valor);
+  return `<article class="ds-categoria"${W()}${c.valor?'':' data-zero'}><button type="button" data-vai="${esc(c.nome)}">${tile(c,36)}<b>${esc(c.nome)}</b>`
+    +`<span class="ds-categoria-l">${lim?barra(c,g,lim):''}</span>`
+    +`<span class="ds-categoria-v"><strong${c.valor>0?' data-in':''}><i>${c.valor<0?'− R$':'R$'}</i>${dinheiro(c.valor)}</strong><small>${quantas(c.n)}</small></span>`
+    +(lim?`<span class="ds-categoria-v"><strong>${oculto?'R$\u00a0••••':reais(lim)}</strong><small>Orçamento</small></span>`:'')+`</button>`
+    +(!lim&&modo==='invite'&&c.direcao!=='CREDIT'?`<button type="button" class="ds-categoria-define" data-orc="${esc(chave(c))}">Definir orçamento${I('editar',14)}</button>`:'')
+    +opcoes(c)+`</article>`}
+function opcoes(c){
+  const r=`Mais opções de ${esc(c.nome)}`;
+  if(c.outros) return `<button type="button" class="ds-icon-button" data-variant="ghost" aria-label="${r}" data-especial="${esc(chave(c))}">${I('mais-opcoes',23)}</button>`;
+  return `<span class="ds-menu-em" data-align="end"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="${r}" aria-haspopup="menu" aria-expanded="false" data-menu="${esc(chave(c))}">${I('mais-opcoes',23)}</button></span>`}
+function anel(v,rot,params){
+  v=Math.round(Math.min(Math.max(v,0),100)); const volta=2*Math.PI*18.3;
+  return `<button type="button" class="ds-anel" aria-label="${rot}: ${v}%" data-p='${esc(JSON.stringify(params))}'><span class="ds-anel-v"${v>=100?' data-cheio':''}><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="18.3"/>${v>0?`<circle cx="21" cy="21" r="18.3" stroke-dasharray="${(v/100*volta).toFixed(1)} 115" transform="rotate(-90 21 21)"/>`:''}</svg><b>${v}%</b></span><small>${rot}</small></button>`}
+function validar(){
+  const r=D&&D.revisao; if(!r||r.todas==null) return '';
+  const p=x=>Math.floor((+x||0)*100), pronto=[r.maiores,r.recentes,r.todas].every(x=>p(x)>=100);
+  return `<section class="ds-card" data-padding="md"><div class="ct-validar"><header class="ds-card-h"><span><b>${pronto?'Tudo validado':'Transações para validar'}</b>${pronto?'':'<small>Quanto mais você confirma, mais eu acerto.</small>'}</span></header><div>`
+    +anel(p(r.maiores),'Maiores valores',{status:'PENDING',periodo:'ALL_HISTORY',ordem:'maior'})
+    +anel(p(r.recentes),'Últimos 7 dias',{status:'PENDING',periodo:'LAST_7_DAYS'})
+    +anel(p(r.todas),'Todas',{status:'PENDING',periodo:'ALL_HISTORY'})+`</div></div></section>`}
+const linhaZerada=c=>`<div class="ds-row" data-tone="default" data-toca><button type="button" class="ds-row-abre" data-vai="${esc(c.nome)}">${tile(c,LARGO()?32:40)}<span class="ds-row-texto"><b>${esc(c.nome)}</b></span></button>${opcoes(c)}</div>`;
+const semBanco=()=>BANCOS!==null&&!BANCOS.length;
+function alto(){
+  const tm=LARGO()?20:23;
+  if(semBanco()) return `<div class="ds-titulo"${W()}><div><h1>Categorias</h1></div><span><span class="ds-tag" data-tone="neutral">Dados fictícios</span></span></div>`+busca0();
+  if(D&&vazioDeVez()) return `<div class="ds-titulo"${W()}><div><h1>Categorias</h1></div><span><span class="ct-acoes">`
+    +`<span class="ds-menu-em" data-align="end"><button type="button" class="ds-icon-button" data-variant="ghost"${W()} aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false" id="maisTit">${I('mais-opcoes',tm)}</button></span></span></span></div>`;
+  return `<div class="ds-titulo"${W()}><div><h1>Categorias</h1></div><span><span class="ct-acoes">`
+    +(LARGO()?`<button type="button" class="ds-button" data-variant="secondary" data-size="md" data-wide id="orcTodas">${I('meta',16)}Orçamentos</button>`:'')
+    +`<span class="ds-menu-em" data-align="end"><button type="button" class="ds-icon-button" data-variant="ghost"${W()} aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false" id="maisTit">${I('mais-opcoes',tm)}</button></span></span></span></div>`+busca0()}
+function busca0(){
+  return `<div class="ct-busca"><div><div class="ds-busca" role="search"${W()}>${I('buscar',LARGO()?18:20)}<input type="search" id="q" enterkeyhint="search" autocomplete="off" placeholder="Buscar" aria-label="Buscar" value="${esc(busca)}">`
+    +(busca?`<button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Limpar busca" id="qLimpa">${I('fechar',18)}</button>`:'')+`</div></div>`
+    +`<span class="ds-menu-em" data-align="start"><button type="button" class="ds-filtro"${W()} aria-haspopup="true" aria-expanded="false" id="per"><span>${ROT[periodo]||'Período'}</span>${I('abrir',14)}</button></span></div>`}
+/* o banco veio sem movimento: nem no histórico todo há transação. Aí a busca e o período somem */
+const vazioDeVez=()=>!semBanco()&&HIST===0&&D&&!(D.categorias||[]).some(c=>c.valor);
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const mesN=k=>{const h=new Date(); return MESES[(h.getMonth()+12-k)%12]}, Mai=t=>t[0].toUpperCase()+t.slice(1);
+const QUANDO={CURRENT_MONTH:()=>'em '+mesN(0),LAST_MONTH:()=>'em '+mesN(1),TWO_MONTHS_AGO:()=>'em '+mesN(2),THREE_MONTHS_AGO:()=>'em '+mesN(3),ALL_HISTORY:()=>'em todo o histórico'};
+const emQuando=p=>(QUANDO[p]||(()=>'nos '+(ROT[p]||'').toLowerCase()))();
+function semNada(){
+  const btn=(t,v,id)=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md"${W()} id="${id}">${esc(t)}</button>`;
+  if(vazioDeVez()){const B=BANCOS_NOMES||[], um=B.length===1;
+    const arte=`<div class="ds-arte-cartoes" aria-hidden="true"><i><b></b><s></s><s></s><u></u></i><i data-vivo="1"><span class="ds-tile" style="width:32px;height:32px;background:var(--ds-area-food);color:var(--ds-area-food-icon)">${I('mercado',17,'categoria')}</span><s></s><s></s><u></u></i><i><b></b><s></s><s></s><u></u></i></div>`;
+    return `<section class="ds-vazio" data-arte>${arte}<h2>${um?`O ${esc(B[0])} veio em branco`:'Os seus bancos vieram em branco'}</h2><p>Procurei em todo o histórico e não achei compra nem Pix. Se o seu dinheiro passa por outro banco, conecte ${um?'ele':'esse'} também.</p>${btn('Conectar outro banco','primary','vConecta')}</section>`}
+  if(periodo==='CURRENT_MONTH'){const tem=(D.categorias||[]).some(c=>c.orcamento>0), m=mesN(0), a=mesN(1);
+    const arte=`<div class="ds-arte-mes" aria-hidden="true"><i><small>${a}</small><b>${new Date(new Date().getFullYear(),new Date().getMonth(),0).getDate()}</b></i><i><small>${m}</small><b>1</b></i></div>`;
+    return `<section class="ds-vazio" data-arte>${arte}<h2>${Mai(m)} começou do zero</h2><p>${tem?'Os seus orçamentos já estão valendo.':'Boa hora para escolher quanto gastar em cada coisa.'}</p>${tem?btn('Ver '+a,'secondary','vAntes'):btn('Definir orçamentos','secondary','vOrc')+btn('Ver '+a,'text','vAntes')}</section>`}
+  return `<section class="ds-vazio"><h2>Nada ${esc(emQuando(periodo))}</h2><p>Escolha outro período para ver mais.</p>${btn('Ver todo o histórico','secondary','vTudo')}</section>`}
+let BANCOS_NOMES=null;
+function corpo(){
+  if(ERRO) return `<aside class="ds-banner" data-tone="danger" role="alert">${I('erro',20)}<div><p>Não consegui ler suas categorias agora.</p><button type="button" class="ds-banner-acao" id="deNovo">Tentar de novo</button></div></aside>`;
+  if(!D) return `<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando categorias</span><div aria-hidden="true"><div class="tl" style="padding:0"><span class="ds-skeleton" data-shape="block" style="width:100%;height:136px"></span><div class="ct-grade">${'<span class="ds-skeleton" data-shape="block" style="width:100%;height:181px"></span>'.repeat(4)}</div></div></div></div>`;
+  const q=liso(busca), C=(D.categorias||[]).filter(c=>liso(c.nome).includes(q)), maior=(a,b)=>Math.abs(b.valor)-Math.abs(a.valor)||b.n-a.n;
+  if(q&&!C.length) return `<section class="ds-vazio"><h2>Nenhuma categoria com “${esc(busca.trim())}”</h2><p>Tente outro nome.</p><button type="button" class="ds-button" data-variant="secondary" data-size="md" id="qLimpa2">Limpar busca</button></section>`;
+  if(!C.length) return `<section class="ds-vazio"><h2>Ainda não há categorias</h2><p>Elas aparecem quando as suas contas trazem transações.</p></section>`;
+  const sai=C.filter(c=>c.valor<0).sort(maior), ent=C.filter(c=>c.valor>0).sort(maior), zer=C.filter(c=>!c.valor).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const nada=!sai.length&&!ent.length&&!q;
+  const grupo=(t,L)=>L.length?`<section class="ct-grupo"><h2>${t}<small>${plural(L.length,'categoria','categorias')}</small></h2><div class="ct-grade">${L.map(cartao).join('')}</div></section>`:'';
+  const abertas=zerAbertas||!!q, sem=!q&&D.sem_categoria>0;
+  if(nada&&vazioDeVez()) return semNada();
+  return (nada?semNada():(q?'':validar()))+grupo('Saídas',sai)
+    +(sem?`<section class="ds-list" data-tone="card"><div class="ds-list-linhas"><button type="button" class="ds-row" data-tone="default" data-dois data-toca id="semCat"><span class="ds-tile" style="width:${LARGO()?32:40}px;height:${LARGO()?32:40}px;background:var(--ds-area-none);color:var(--ds-area-none-icon)">${I('ajuda',LARGO()?17:21)}</span><span class="ds-row-texto"><b>Sem categoria</b><small>${quantas(D.sem_categoria)}</small></span>${I('avancar',16)}</button></div></section>`:'')
+    +grupo('Entradas',ent)
+    +(zer.length?`<section class="ct-grupo"><h2><button type="button" aria-expanded="${abertas}" id="zer">Zeradas<small>${plural(zer.length,'categoria','categorias')}</small>${I('abrir',16)}</button></h2>${abertas?`<section class="ds-list" data-tone="card"><div class="ds-list-linhas">${zer.map(linhaZerada).join('')}</div></section>`:''}</section>`:'')}
+function pintar(){
+  pintar0();
+  if(NOVA&&D&&(D.categorias||[]).some(c=>c.nome===NOVA)){const n=NOVA; NOVA=null; requestAnimationFrame(()=>{const b=[...document.querySelectorAll('#tl [data-vai]')].find(x=>x.dataset.vai===n); if(b) b.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})}
+}
+function pintar0(){
+  const foco=document.activeElement&&document.activeElement.id==='q', pos=foco?$('#q').selectionStart:0;
+  $('#ct').classList.toggle('ct-largo',LARGO());
+  if(semBanco()){
+    // os fictícios: dá para ver e rolar, e não para mexer. Tocar neles faz o convite dar um pulinho
+    const conv=CHEGANDO?`<h2>${esc(CHEGANDO)} está chegando.\nEstes gastos ainda são fictícios.</h2><p>Assim que chegar, eu troco pelos seus.</p>`
+      :`<h2>Estes gastos são fictícios.\nQuando quiser, eu separo os seus.</h2><p>Eu só leio, e você desliga a qualquer hora.</p><button type="button" class="ds-button" data-variant="primary" data-size="lg" data-block${W()} id="conecta">Conectar banco</button>`;
+    $('#tl').innerHTML=alto().replace(/<div class="ct-busca">[\s\S]*$/,'')+`<div class="ct-olhar" id="olhar"><div class="ct-olhar" inert>${busca0()+corpo()}</div></div><div class="ds-dock" data-convite${LARGO()?' data-wide':' data-abas'}>${conv}</div>`;
+    return}
+  $('#tl').innerHTML=alto()+corpo();
+  if(foco){const q=$('#q'); q.focus({preventScroll:true}); try{q.setSelectionRange(pos,pos)}catch(e){}}
+}
+const chave=c=>c.id||c.nome, catPorId=k=>(D&&D.categorias||[]).find(c=>chave(c)===k);   // o id vem do Grana Smart; sem ele, o nome
+
+/* ── toques ── */
+$('#ct').addEventListener('input',e=>{if(e.target.id==='q'){busca=e.target.value; pintar()}});
+$('#ct').addEventListener('click',e=>{
+  if(e.target.closest('#olhar')){const a=$('#conecta')||$('.ds-dock h2'); if(a&&!matchMedia('(prefers-reduced-motion: reduce)').matches) a.animate([{scale:1},{scale:1.03,offset:.3},{scale:1}],{duration:480,easing:'ease-out'}); return}
+  const t=e.target.closest('button'); if(!t||!$('#ct').contains(t)) return;
+  if(t.id==='conecta'||t.id==='vConecta') return ir('openfinance');
+  if(t.id==='vOrc') return telaOrcamentos();
+  if(t.id==='vAntes') return trocaPeriodo('LAST_MONTH');
+  if(t.id==='vTudo') return trocaPeriodo('ALL_HISTORY');
+  if(t.id==='qLimpa'||t.id==='qLimpa2'){busca=''; pintar(); $('#q').focus(); return}
+  if(t.id==='deNovo') return carregar();
+  if(t.id==='zer'){zerAbertas=!zerAbertas; return pintar()}
+  if(t.id==='semCat') return ir('transacoes',{periodo,status:'NOT_CATEGORIZED'});
+  if(t.id==='orcTodas') return telaOrcamentos();
+  if(t.id==='maisTit') return menu(t,[{rot:'Criar categoria',ic:'adicionar',f:folhaCriar},{rot:'Ver transações do período',ic:'transacoes',f:()=>ir('transacoes',{periodo})},
+    ...(LARGO()?[]:[{rot:'Definir orçamentos',ic:'meta',f:telaOrcamentos}]),
+    {rot:oculto?'Mostrar valores':'Esconder valores',ic:oculto?'ver':'esconder',f:()=>{oculto=!oculto; post({gbOculto:oculto}); pintar()}}],'Opções de Categorias');
+  if(t.id==='per') return LARGO()?menu(t,Object.keys(ROT).map(p=>({rot:ROT[p],sel:p===periodo,f:()=>trocaPeriodo(p)})),'Período'):folhaPeriodo();
+  if(t.dataset.vai) return ir('transacoes',{periodo,categoria:t.dataset.vai});
+  if(t.dataset.p) return ir('transacoes',JSON.parse(t.dataset.p));
+  if(t.dataset.orc) return folhaOrcamento(catPorId(t.dataset.orc));
+  if(t.dataset.especial) return folhaEspecial(catPorId(t.dataset.especial));
+  if(t.dataset.menu){const c=catPorId(t.dataset.menu); if(!c) return;
+    return menu(t,[{rot:'Editar categoria',ic:'editar',f:()=>folhaEditar(c)},
+      ...(c.direcao==='CREDIT'?[]:[{rot:'Definir orçamento',ic:'meta',f:()=>folhaOrcamento(c)}]),
+      ...(c.n_total?[{rot:'Mover todas as transações',ic:'trocar',f:()=>folhaMover(c)}]:[]),null,
+      {rot:'Apagar categoria',ic:'apagar',perigo:true,f:()=>folhaApagar(c)}],'Opções de '+c.nome)}
+});
+
+/* ── menu (Menu): nasce do botão, fecha fora ou com Esc ── */
+let MENU=null;
+function fechaMenu(volta){if(!MENU) return; const m=MENU; MENU=null; m.el.remove(); m.b.setAttribute('aria-expanded','false'); if(volta) m.b.focus({preventScroll:true})}
+function menu(b,itens,rot){
+  const era=MENU&&MENU.b===b; fechaMenu(); if(era) return;
+  const el=document.createElement('div'); el.className='ds-menu'; el.setAttribute('data-camada',''); el.setAttribute('role','menu'); el.tabIndex=-1; el.setAttribute('aria-label',rot);
+  if(LARGO()) el.setAttribute('data-wide','');
+  el.innerHTML=itens.map((x,i)=>x?`<button type="button" role="${x.sel===undefined?'menuitem':'menuitemradio'}"${x.sel!==undefined?` aria-checked="${x.sel}"`:''}${x.perigo?' data-tone="danger"':''} data-i="${i}">${x.ic?I(x.ic,22):''}<span>${esc(x.rot)}</span></button>`:'<hr>').join('');
+  (b.closest('.ds-menu-em')||b.parentNode).appendChild(el); b.setAttribute('aria-expanded','true'); MENU={b,el};
+  const r=el.getBoundingClientRect(); if(r.bottom>innerHeight-8&&b.getBoundingClientRect().top>r.height+8) el.setAttribute('data-up','');
+  el.querySelectorAll('[data-i]').forEach(x=>x.onclick=e=>{e.stopPropagation(); const it=itens[+x.dataset.i]; fechaMenu(); it.f()});
+  const f=el.querySelector('button'); if(f) f.focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{if(MENU&&!e.target.closest('.ds-menu')&&e.target.closest('button')!==MENU.b) fechaMenu()},true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(MENU){e.preventDefault(); return fechaMenu(true)} if(FOLHA){e.preventDefault(); return fechaFolha()} if(CHEIA){e.preventDefault(); return CHEIA.el.querySelector('#oVolta').click()}}
+  if(MENU&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault(); const L=[...MENU.el.querySelectorAll('button')], i=L.indexOf(document.activeElement); L[(i+(e.key==='ArrowDown'?1:L.length-1))%L.length].focus()}
+  if(FOLHA&&e.key==='Tab'){const L=[...FOLHA.el.querySelectorAll('button:not(:disabled),input,select,textarea')].filter(x=>x.offsetParent); if(!L.length) return;
+    const a=L[0], z=L[L.length-1]; if(e.shiftKey&&document.activeElement===a){e.preventDefault(); z.focus()} else if(!e.shiftKey&&document.activeElement===z){e.preventDefault(); a.focus()}}
+});
+
+/* ── folha (BottomSheet; no computador abre no centro) ── */
+let FOLHA=null, nId=0;
+function fechaFolha(silencio){if(!FOLHA) return; const f=FOLHA; FOLHA=null; f.j.remove(); if(!silencio) post({gbFolha:false}); if(!silencio&&f.volta&&f.volta.isConnected) f.volta.focus({preventScroll:true})}
+function folha({titulo,sub='',meio='',pe='',grande=false,alerta=false,voltar=null}){
+  const volta=FOLHA?FOLHA.volta:document.activeElement; fechaFolha(true);
+  const id='f'+(++nId), j=document.createElement('div'); j.className='ct-janela';
+  j.innerHTML=`<div class="ds-folha-fundo"${W()}><div class="ds-folha" data-camada${grande?' data-size="lg"':''} role="${alerta?'alertdialog':'dialog'}" aria-modal="true" aria-labelledby="${id}"${sub?` aria-describedby="${id}d"`:''} tabindex="-1"><i></i>`
+    +`<header><div>${voltar?`<div class="ds-folha-nome"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Voltar" data-volta>${I('voltar',23)}</button><h2 id="${id}">${esc(titulo)}</h2></div>`:`<h2 id="${id}">${esc(titulo)}</h2>`}${sub?`<p id="${id}d">${esc(sub)}</p>`:''}</div>`
+    +(alerta?'':`<span class="ds-folha-fecha"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Fechar" data-fecha>${I('fechar',23)}</button></span>`)+`</header>`
+    +(meio?`<div class="ds-folha-meio">${meio}</div>`:'')+(pe?`<footer>${pe}</footer>`:'')+`</div></div>`;
+  $('#ct').appendChild(j); FOLHA={j,el:j.querySelector('.ds-folha'),volta}; post({gbFolha:true});
+  j.querySelector('.ds-folha-fundo').addEventListener('mousedown',e=>{if(e.target===e.currentTarget) fechaFolha()});
+  j.querySelectorAll('[data-fecha],[data-cancela]').forEach(b=>b.onclick=()=>fechaFolha());
+  if(voltar) j.querySelector('[data-volta]').onclick=voltar;
+  FOLHA.el.focus({preventScroll:true}); return FOLHA.el;
+}
+const botao=(t,v='primary',x='')=>`<button type="button" class="ds-button" data-variant="${v}" data-size="md" data-block ${x}>${esc(t)}</button>`;
+const CANCELA=botao('Cancelar','text','data-cancela');
+const escolhas=(leg,nome,ops,val)=>`<fieldset class="ds-escolhas ds-list"><legend>${esc(leg)}</legend><div class="ds-list-linhas">${ops.map(([v,t,em])=>`<label class="ds-row" data-toca><input type="radio" name="${nome}" value="${v}"${v===val?' checked':''}><i aria-hidden="true"></i><span class="ds-row-texto"><b>${esc(t)}</b></span>${em?`<em class="ds-num">${esc(em)}</em>`:''}</label>`).join('')}</div></fieldset>`;
+/* salvar: o botão gira e não aceita outro toque. Não deu: a janela não fica fechada, uma faixa diz o que não mudou, e o que foi escrito fica */
+function gira(btn,on){btn.disabled=on; btn.toggleAttribute('aria-busy',on);
+  if(on){btn.dataset.tx=btn.textContent; btn.innerHTML='<i class="ds-spinner"></i>'} else if(btn.dataset.tx!=null){btn.textContent=btn.dataset.tx; delete btn.dataset.tx}}
+function faixaErro(el,msg){const m=el.querySelector('.ds-folha-meio')||el; m.querySelectorAll(':scope>.ds-banner').forEach(x=>x.remove()); if(!msg) return;
+  const b=document.createElement('aside'); b.className='ds-banner'; b.dataset.tone='danger'; b.setAttribute('role','alert'); b.innerHTML=`${I('erro',20)}<div><p>${esc(msg)}</p></div>`;
+  if(m.classList.contains('ds-folha-meio')) m.prepend(b); else {const h=m.querySelector('header'); h?h.after(b):m.prepend(b)}}
+async function salvar(btn,acao,params,msg,desfazer,naoDeu){
+  if(btn.hasAttribute('aria-busy')) return false;
+  const el=btn.closest('.ds-folha'); if(el) faixaErro(el,''); gira(btn,true);
+  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); post({gbFolha:false}); aviso(msg,desfazer); carregar(); return r||true}
+  catch(e){gira(btn,false); if(el&&!/nome/i.test(e.message||'')) faixaErro(el,naoDeu||'Não consegui salvar agora. Nada mudou.'); return e}
+}
+
+/* ── aviso (Snackbar) ── */
+let tAviso;
+function aviso(msg,desfazer){
+  document.querySelectorAll('.ct-aviso').forEach(x=>x.remove()); clearTimeout(tAviso);
+  const a=document.createElement('div'); a.className='ct-aviso';
+  a.innerHTML=`<div class="ds-snack" role="status"${W()}><span>${esc(msg)}</span>${desfazer?'<button type="button">Desfazer</button>':''}</div>`;
+  $('#ct').appendChild(a);
+  if(desfazer) a.querySelector('button').onclick=()=>{a.remove(); desfazer()};
+  tAviso=setTimeout(()=>a.remove(),desfazer?6000:4000);
+}
+
+/* ── período, no celular ── */
+function folhaPeriodo(){
+  const el=folha({titulo:'Período',meio:escolhas('Mostrar as transações de','per',Object.keys(ROT).map(p=>[p,ROT[p],datas(p)]),periodo)});
+  el.querySelectorAll('input[name=per]').forEach(r=>r.onchange=()=>{fechaFolha(); trocaPeriodo(r.value)});
+}
+
+/* ── o ícone que nasce do nome (icones/por-nome.js): muda a cada letra, com um pulinho; vazio ou sem palavra conhecida, a etiqueta cinza ── */
+function iconeNome(nome){const n=liso(nome)?iconePorNome(nome):'sem-categoria', a=(LISTA.find(x=>x.nome===n)||{}).area||'none';
+  return {n,html:`<span class="ds-tile" style="width:52px;height:52px;background:var(--ds-area-${a});color:var(--ds-area-${a}-icon)">${I(n,27,'categoria')}</span>`,rot:n==='sem-categoria'?'Ícone: etiqueta':'Ícone: '+(nome.trim()||'etiqueta')}}
+const campoNome=(id,v,dica)=>{const ic=iconeNome(v); return `<div class="ct-nome"><span role="img" aria-label="${esc(ic.rot)}" id="${id}Ic">${ic.html}</span><div class="ds-campo" id="${id}C"><label for="${id}">Nome</label><div class="ds-campo-caixa"><input type="text" id="${id}" maxlength="50"${dica?` placeholder="${dica}"`:''} value="${esc(v)}"></div><small id="${id}E" hidden></small></div></div>`};
+/* ── o ícone com a IA: na hora, o da lista; 650 ms depois de parar,
+   a IA confere e só troca se for outro; escreveu de novo, o pedido anterior não vale. Sem certeza: etiqueta cinza e a pergunta.
+   Erro ou demora: fica o da lista, sem aviso. Criar ou salvar nunca espera a IA: o ícone dela entra quando chegar ── */
+let ICONES={};
+const aplicaIcones=d=>{if(d&&d.icones&&typeof d.icones==='object') ICONES=d.icones; return d};
+const daLista=nome=>liso(nome)?iconePorNome(nome):'sem-categoria';
+const tile52=n=>{const a=n==='sem-categoria'?'none':((LISTA.find(x=>x.nome===n)||{}).area||'none'); return `<span class="ds-tile" style="width:52px;height:52px;background:var(--ds-area-${a});color:var(--ds-area-${a}-icon)">${I(n,27,'categoria')}</span>`};
+function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
+  const inp=el.querySelector('#'+id), s=el.querySelector('#'+id+'Ic'), caixa=pergunta?el.querySelector('#'+id+'Duv'):null;
+  const desc=()=>{const t=el.querySelector('#'+descId); return t?t.value.trim():''};
+  let veio=null, pensa=false, duvida='', seq=0, tm=null, mostrado=null, depois=null;
+  const igual=()=>!!era&&inp.value.trim()===era.nome&&desc()===era.descricao;
+  const atual=()=>{const n=inp.value.trim(); return igual()?era.icone:veio&&veio.nome===n?veio.icone:daLista(n)};
+  const pinta=()=>{const n=atual(), p=pensa&&n==='sem-categoria', k=p?' ia':n;
+    if(k!==mostrado){const pula=mostrado!==null; mostrado=k; s.innerHTML=p?`<span class="ds-tile" style="width:52px;height:52px;background:var(--ds-area-none);color:var(--ds-area-none-icon)">${I('ia',27)}</span>`:tile52(n);
+      s.toggleAttribute('data-pensa',p); s.removeAttribute('data-pula'); void s.offsetWidth; if(pula&&!p) s.setAttribute('data-pula','')}
+    s.setAttribute('aria-label',p?'Escolhendo o ícone':n==='sem-categoria'?'Ícone: etiqueta':'Ícone: '+((LISTA.find(x=>x.nome===n)||{}).rotulo||n));
+    if(!caixa) return; const t=el.querySelector('#'+descId), q=!!duvida&&duvida===inp.value.trim(), mostra=q||!!desc();
+    if(mostra&&!t){caixa.innerHTML=`<div class="ct-duvida"><div><div class="ds-campo"><label for="${descId}" id="${descId}L"></label><div class="ds-campo-caixa"><input type="text" id="${descId}" maxlength="200" autocomplete="off" placeholder="Opcional. Ex.: presentes e passeios"></div></div></div></div>`;
+      el.querySelector('#'+descId).addEventListener('input',muda)}
+    else if(!mostra&&t&&document.activeElement!==t) caixa.innerHTML='';
+    const L=el.querySelector('#'+descId+'L'); if(L) L.textContent=q?`“${duvida}” pode ser muita coisa. O que entra nela?`:'O que entra nela'};
+  const chegou=()=>{if(depois){const f=depois; depois=null; f()}};
+  const pede=()=>{clearTimeout(tm); tm=null; const n=inp.value.trim(), d=desc(), meu=++seq;
+    if(n.length<2||igual()||(veio&&veio.nome===n&&veio.desc===d)){pensa=false; pinta(); return chegou()}
+    pensa=true; pinta();
+    GB.acao('conta.cat_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
+      if(r&&r.icone){veio={nome:n,desc:d,icone:r.icone}; if(pergunta) duvida=r.certeza===false?n:(d?duvida:'')}
+      pinta(); chegou()},()=>{if(meu!==seq) return; pensa=false; pinta(); chegou()})};
+  const muda=()=>{seq++; pensa=false; clearTimeout(tm); pinta(); tm=setTimeout(pede,650)};
+  inp.addEventListener('input',muda); if(!caixa&&descId!==id+'Desc'){const t=el.querySelector('#'+descId); if(t) t.addEventListener('input',muda)}
+  pinta();
+  const pronta=()=>{const n=inp.value.trim(), d=desc(); return !!veio&&veio.nome===n&&veio.desc===d};
+  return {descricao:desc,
+    /** o ícone da IA para mandar junto, se ela já respondeu para o nome e a descrição de agora */
+    icone:()=>!igual()&&pronta()?veio.icone:null,
+    /** a categoria já foi criada ou salva como `nome`: se a IA ainda vai responder, guarda o ícone dela quando chegar */
+    depois(nome,feito){if(igual()||pronta()||(!tm&&!pensa)) return; const n=inp.value.trim(), d=desc();
+      depois=()=>{if(!(veio&&veio.nome===n&&veio.desc===d)) return; ICONES[nome]=veio.icone;
+        GB.acao('conta.cat_icone_guardar',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
+      if(tm) pede()}}
+}
+
+/* ── criar, pelo ⋯ do título: a mesma janela e a mesma ação de Transações (criar_categoria) ── */
+function folhaCriar(){
+  let tipo='DEBIT';
+  const seg=()=>{const i=TIPOS.findIndex(t=>t[0]===tipo); return `<div class="ds-seg" role="radiogroup" aria-label="Tipo" style="--n:3;--i:${i}">${TIPOS.map(([v,t],k)=>`<button type="button" role="radio" aria-checked="${k===i}" tabindex="${k===i?0:-1}" data-t="${v}">${t}</button>`).join('')}</div>`};
+  const el=folha({titulo:'Nova categoria',meio:'<div>'+campoNome('nNome','','Ex.: Farmácia')+'<div aria-live="polite" id="nNomeDuv"></div></div>'+`<div class="ct-rotulo"><span aria-hidden="true">Tipo</span><span id="nSeg">${seg()}</span></div>`,
+    pe:CANCELA+botao('Criar categoria','primary','id="nOk"')});
+  const ia=ligaIA(el,'nNome',{tipo:()=>tipo,pergunta:true}); setTimeout(()=>el.querySelector('#nNome').focus({preventScroll:true}),50);
+  el.querySelector('#nSeg').onclick=e=>{const b=e.target.closest('[data-t]'); if(!b) return; tipo=b.dataset.t; el.querySelector('#nSeg').innerHTML=seg(); el.querySelector(`[data-t="${tipo}"]`).focus()};
+  const C=el.querySelector('#nNomeC'), E=el.querySelector('#nNomeE');
+  const erro=m=>{m?C.setAttribute('data-error',''):C.removeAttribute('data-error'); E.hidden=!m; E.innerHTML=m?`<span role="alert">${esc(m)}</span>`:''};
+  el.querySelector('#nNome').addEventListener('input',()=>erro(''));
+  const vai=async e=>{const nm=el.querySelector('#nNome').value.trim();
+    if(!nm) return erro('Dê um nome à categoria.');
+    if((D&&D.categorias||[]).some(o=>liso(o.nome)===liso(nm))) return erro('Já existe uma categoria com esse nome.');
+    const btn=el.querySelector('#nOk'); if(btn.hasAttribute('aria-busy')) return; faixaErro(el,''); gira(btn,true);
+    const ds=ia.descricao(), ic=ia.icone();
+    let r; try{r=await GB.acao('conta.criar_categoria',{nome:nm,direcao:tipo,...(ds?{descricao:ds}:{}),...(ic?{icone:ic}:{})})}catch(x){r={erro:x.message}}
+    gira(btn,false);
+    if(!r||r.erro){const m=(r&&r.erro)||'';
+      if(/já existe/i.test(m)) return erro('Já existe uma categoria com esse nome.');
+      return faixaErro(el,/limite/i.test(m)?'Você chegou ao limite de categorias. Apague uma para criar outra.':'Não consegui criar agora. Tente de novo.')}
+    const nome=(r.categoria&&r.categoria.nome)||nm; if(ic) ICONES[nome]=ic; ia.depois(nome,()=>carregar());
+    fechaFolha(true); post({gbFolha:false}); aviso(nome+' criada');
+    // ela nasce sem transação: “Zeradas” abre e a tela vai até ela. A busca é limpa
+    busca=''; zerAbertas=true; NOVA=nome; carregar()};
+  el.querySelector('#nOk').onclick=vai;
+  el.querySelector('#nNome').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(); vai()}});
+}
+let NOVA=null;
+
+/* ── editar ── */
+const TIPOS=[['DEBIT','Despesas'],['CREDIT','Receitas'],['BIDIRECTIONAL','As duas']];
+function folhaEditar(c){
+  const n=c.n_total, um=n===1;
+  let tipo=TIPOS.some(t=>t[0]===c.direcao)?c.direcao:'DEBIT';
+  const seg=()=>{const i=TIPOS.findIndex(t=>t[0]===tipo); return `<div class="ds-seg" role="radiogroup" aria-label="Tipo" style="--n:3;--i:${i}">${TIPOS.map(([v,t],k)=>`<button type="button" role="radio" aria-checked="${k===i}" tabindex="${k===i?0:-1}" data-t="${v}">${t}</button>`).join('')}</div>`};
+  const el=folha({titulo:'Editar categoria',grande:true,
+    meio:campoNome('eNome',c.nome)
+      +`<div class="ds-campo" id="eDescC"><label for="eDesc">O que entra nela</label><div class="ds-campo-caixa"><textarea rows="3" id="eDesc" maxlength="200">${esc(c.descricao||'')}</textarea></div><small id="eDescE" hidden></small></div>`
+      +`<div class="ct-rotulo"><span aria-hidden="true">Tipo</span><span id="eSeg">${seg()}</span></div>`
+      +(n?escolhas(um?'A transação que está nela':`As ${quantas(n)} que estão nela`,'eOp',[['fica',um?'Continua nela':'Continuam nela'],['sai',um?'Fica sem categoria':'Ficam sem categoria']],'fica'):''),
+    pe:CANCELA+botao('Salvar','primary','id="eOk"')});
+  const ia=ligaIA(el,'eNome',{tipo:()=>tipo,era:{nome:c.nome,descricao:(c.descricao||'').trim(),icone:ICONES[c.nome]||daLista(c.nome)},descId:'eDesc'});
+  el.querySelector('#eSeg').onclick=e=>{const b=e.target.closest('[data-t]'); if(!b) return; tipo=b.dataset.t; el.querySelector('#eSeg').innerHTML=seg(); el.querySelector(`[data-t="${tipo}"]`).focus()};
+  let recusado=null;
+  const erro=(k,msg)=>{const C=el.querySelector('#'+k+'C'), E=el.querySelector('#'+k+'E'); msg?C.setAttribute('data-error',''):C.removeAttribute('data-error'); E.hidden=!msg; E.textContent=msg||''};
+  const confere=()=>{const nm=el.querySelector('#eNome').value.trim(), ds=el.querySelector('#eDesc').value.trim();
+    const e1=!nm?'Dê um nome à categoria.':recusado===nm?'Já existe uma categoria com esse nome.':(D.categorias||[]).some(o=>o.id!==c.id&&liso(o.nome)===liso(nm))?'Já existe uma categoria com esse nome.':'';
+    const e2=!ds?'Conte o que entra nela.':''; erro('eNome',e1); erro('eDesc',e2); return !e1&&!e2};
+  el.querySelector('#eOk').onclick=async e=>{if(!confere()) return; const nm=el.querySelector('#eNome').value.trim();
+    const r=await salvar(e.currentTarget,'cat_editar',{id:c.id,nome:nm,descricao:el.querySelector('#eDesc').value.trim(),direcao:tipo,
+      descategorizar:(el.querySelector('input[name=eOp]:checked')||{}).value==='sai',...(ia.icone()?{icone:ia.icone()}:{})},'Categoria atualizada');
+    if(!(r instanceof Error)&&r){if(ia.icone()) ICONES[nm]=ia.icone(); ia.depois(nm,()=>carregar())}
+    if(r instanceof Error&&/nome/i.test(r.message||'')){recusado=nm; confere()}};
+}
+
+/* ── régua (Slider) ── */
+function regua(id,rot,v,gasto,max){
+  const cresce=x=>{const t=Math.max(x>max?x*1.5:0,gasto>max?gasto*1.2:0); return t>max?Math.ceil(t/500)*500:max};
+  const teto=Math.max(max,cresce(v),v), parte=x=>Math.max(0,Math.min(1,x/teto)), tom=gasto==null||!v?'':faixa(gasto,v).tom, passou=gasto!=null&&v>0&&gasto>v;
+  return `<div class="ds-regua"${tom?` data-tom="${tom}"`:''}${gasto!=null?' data-gasto':''} data-id="${esc(id)}" data-g="${gasto==null?'':gasto}" data-max="${max}"><div><label for="r${esc(id)}">${esc(rot)}</label><span>`
+    +(gasto!=null&&v>0?`<small${passou?' data-passou':''}>${oculto?'R$\u00a0••••':num(Math.round(gasto),0)} de</small>`:'')
+    +`<output for="r${esc(id)}"><button type="button" aria-label="${redondo(v)}. Digitar outro" data-digita>${redondo(v)}</button></output></span></div>`
+    +`<input id="r${esc(id)}" type="range" min="0" max="${teto}" step="50" value="${v}" aria-valuetext="${redondo(v)}${gasto!=null&&!oculto?', '+redondo(gasto)+' já gastos':''}" style="--p:${parte(v)};--g:${parte(gasto||0)};--rende:0"></div>`}
+function ligaRegua(box,aoMudar,aoSoltar){ // muda enquanto arrasta; aoSoltar só quando a pessoa solta (ou digita)
+  const re=(v)=>{const id=box.dataset.id, g=box.dataset.g===''?null:+box.dataset.g, novo=document.createElement('div');
+    novo.innerHTML=regua(id,box.querySelector('label').textContent,v,g,+box.dataset.max); const b=novo.firstChild; box.replaceWith(b); box=b; liga(); if(box.closest('.ct-cheia')) alca(box,()=>box); return b};
+  const liga=()=>{const r=box.querySelector('input[type=range]');
+    r.oninput=()=>{const v=+r.value, t=+r.max, p=x=>Math.max(0,Math.min(1,x/t)); r.style.setProperty('--p',p(v));
+      const o=box.querySelector('[data-digita]'); o.textContent=redondo(v); o.setAttribute('aria-label',redondo(v)+'. Digitar outro');
+      const g=box.dataset.g===''?null:+box.dataset.g; if(g!=null&&v){box.setAttribute('data-tom',faixa(g,v).tom)} else box.removeAttribute('data-tom'); aoMudar(v)};
+    r.onchange=()=>aoSoltar&&aoSoltar(+r.value);
+    box.querySelector('[data-digita]').onclick=()=>{const out=box.querySelector('output'), atual=+r.value;
+      out.innerHTML=`<input type="text" inputmode="numeric" enterkeyhint="done" aria-label="${esc(box.querySelector('label').textContent)}: digite o valor" value="${atual?num(atual,0):''}">`;
+      const i=out.querySelector('input'); i.focus(); i.select();
+      i.oninput=()=>{const n=+i.value.replace(/\D/g,'').slice(0,7); i.value=n?num(n,0):''};
+      const pronto=()=>{const n=+i.value.replace(/\D/g,''); const b=re(n); aoMudar(n); aoSoltar&&aoSoltar(n); b.querySelector('[data-digita]').focus()};
+      i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault(); pronto()} if(e.key==='Escape'){e.stopPropagation(); re(atual)}}; i.onblur=pronto}};
+  liga();
+  if(box.closest('.ct-cheia')) alca(box,()=>box);
+}
+/* na lista de orçamentos a trilha não aceita toque (rolar a tela não muda valor): só a alça sobre a bolinha arrasta */
+function alca(box0,atual){
+  const b=atual(), r=b.querySelector('input[type=range]'); if(b.querySelector('.ct-pega')) return;
+  const p=document.createElement('span'); p.className='ct-pega'; p.setAttribute('aria-hidden','true'); r.after(p);
+  const poe=()=>{const w=r.getBoundingClientRect().width, f=(+r.value-+r.min)/(+r.max-+r.min||1); p.style.left=(r.offsetLeft+14+(w-28)*f)+'px'; p.style.top=(r.offsetTop+r.offsetHeight/2)+'px'};
+  poe(); new ResizeObserver(poe).observe(r);
+  // o dedo na bolinha só arrasta quando anda mais para o lado do que para cima ou para baixo: rolando a tela, nada muda
+  p.addEventListener('pointerdown',e=>{const x0=e.clientX, y0=e.clientY, mouse=e.pointerType==='mouse'; let pegou=false;
+    const R=r.getBoundingClientRect(), passo=+r.step||1, v0=+r.value, f0=(v0-+r.min)/(+r.max-+r.min||1);
+    const mexe=ev=>{const f=Math.max(0,Math.min(1,f0+(ev.clientX-x0)/(R.width-28))), v=Math.round(f*(+r.max)/passo)*passo;
+      if(+r.value!==v){r.value=v; r.dispatchEvent(new Event('input',{bubbles:true}))} poe()};
+    if(mouse){e.preventDefault(); pegou=true; p.setPointerCapture(e.pointerId); r.focus({preventScroll:true})}
+    p.onpointermove=ev=>{if(!pegou){const dx=Math.abs(ev.clientX-x0), dy=Math.abs(ev.clientY-y0); if(dy>=dx&&dy>4){p.onpointermove=null; return} if(dx<6) return;
+        pegou=true; try{p.setPointerCapture(ev.pointerId)}catch(x){} r.focus({preventScroll:true})}
+      ev.preventDefault(); mexe(ev)};
+    p.onpointerup=p.onpointercancel=()=>{p.onpointermove=null; if(pegou&&+r.value!==v0) r.dispatchEvent(new Event('change',{bubbles:true}))}});
+  r.addEventListener('input',poe);
+}
+const gastoNoMes=c=>D&&D.fator===1&&c.valor<0?Math.abs(c.valor):null;
+
+/* ── orçamento de uma. Com pronto: é o + da lista de orçamentos, que só guarda o valor e espera o botão do pé ── */
+function folhaOrcamento(c,pronto){
+  if(!c) return; const antes=c.orcamento||0; let v=pronto?(pronto.valor||0):antes; const g=gastoNoMes(c);
+  const el=folha({titulo:'Orçamento de '+c.nome,sub:(g&&!antes?`Você gastou ${oculto?'R$\u00a0••••':reais(g)} este mês. `:'')+'O orçamento vale para todos os meses.',
+    meio:regua(c.id,'Por mês',v,oculto?null:g,2000),pe:CANCELA+botao(pronto?'Pronto':'Salvar','primary','id="oUm"')});
+  ligaRegua(el.querySelector('.ds-regua'),x=>{v=x});
+  if(pronto){el.querySelector('#oUm').onclick=()=>{fechaFolha(true); pronto.f(v)}; return}
+  el.querySelector('#oUm').onclick=e=>salvar(e.currentTarget,'cat_orcamento',{itens:[{id:c.id,valor:v}]},
+    v?`Orçamento de ${c.nome}: ${redondo(v)} por mês`:`${c.nome} ficou sem orçamento`,
+    ()=>GB.acao('conta.cat_orcamento',{itens:[{id:c.id,valor:antes}]}).then(()=>{aviso('Orçamento desfeito'); carregar()}).catch(e=>aviso(e.message||'Não consegui desfazer.')),
+    'Não consegui salvar agora. O orçamento continua como estava.');
+}
+
+/* ── orçamento de todas. A régua só mostra como ficaria: nada grava ao arrastar.
+   Quem grava é o botão do pé, só com o que mudou. A ordem é a de quando a tela abriu, e a régua só anda pela bolinha ── */
+let CHEIA=null;
+function fechaCheia(){if(!CHEIA) return; const v=CHEIA.volta; CHEIA.el.remove(); CHEIA=null; post({gbFolha:false}); carregar(); if(v&&v.isConnected) v.focus({preventScroll:true})}
+function telaOrcamentos(){
+  if(!D) return;
+  const g=c=>gastoNoMes(c)||0, todas=(D.categorias||[]).filter(c=>c.id&&!c.outros&&c.direcao!=='CREDIT');
+  const ordem=todas.slice().sort((a,b)=>((g(b)/(b.orcamento||0))||0)-((g(a)/(a.orcamento||0))||0)||g(b)-g(a)||a.nome.localeCompare(b.nome,'pt-BR'));
+  const V0={}; ordem.forEach(c=>V0[c.id]=c.orcamento||0); let V={...V0}, entrou=new Set(), falhou=false;
+  const agora=c=>V[c.id], mudou=()=>ordem.filter(c=>agora(c)!==V0[c.id]);
+  const el=document.createElement('div'); el.className='ct-cheia'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); el.setAttribute('aria-label','Orçamentos');
+  $('#ct').appendChild(el); CHEIA={el,volta:document.activeElement}; post({gbFolha:true});
+  const linhaRegua=c=>`<div class="ds-regua-linha">${tile(c,40)}${regua(c.id,c.nome,agora(c),oculto?null:(g(c)||null),2000)}</div>`;
+  const linhaMais=c=>`<div class="ds-row" data-tone="default" data-dois data-toca><button type="button" class="ds-row-abre" aria-label="Definir o orçamento de ${esc(c.nome)}" data-mais="${esc(c.id)}">${tile(c,40)}<span class="ds-row-texto"><b>${esc(c.nome)}</b><small>${g(c)?(oculto?'R$\u00a0••••':redondo(g(c)))+' este mês':'Nada este mês'}</small></span>${I('adicionar',20)}</button></div>`;
+  const pe=n=>`<div class="ct-salvar">${falhou?`<aside class="ds-banner" data-tone="danger" role="alert">${I('erro',20)}<div><p>Não consegui salvar agora. As suas mudanças continuam aqui.</p></div></aside>`:''}<div class="ds-dock"${W()}><button type="button" class="ds-button" data-variant="primary" data-size="lg"${W()} id="oOk">${falhou?'Tentar de novo':n===1?'Salvar a mudança':`Salvar as ${n} mudanças`}</button></div></div>`;
+  function pinta(){
+    const com=ordem.filter(c=>V0[c.id]||entrou.has(c.id)), sem=ordem.filter(c=>!com.includes(c)).sort((a,b)=>g(b)-g(a));
+    const total=com.reduce((a,c)=>a+agora(c),0), n=mudou().length, rola=el.scrollTop;
+    el.innerHTML=`<header class="ds-header ct-cheia-alto"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Voltar" id="oVolta">${I('voltar',23)}</button><b data-off aria-hidden="true">Orçamentos</b><i></i></header>`
+      +`<div class="tl"><header class="ds-detalhe" data-align="start"><h1>Orçamentos</h1><p>Vale para todos os meses.</p>${total?`<strong id="oTot">${oculto?'R$\u00a0••••':redondo(total)}<i>por mês</i></strong>`:''}</header>`
+      +(com.length?`<section class="ds-list" data-tone="card"><header><h3>Com orçamento</h3></header><div class="ds-list-linhas">${com.map(linhaRegua).join('')}</div></section>`:'')
+      +(sem.length?`<section class="ds-list" data-tone="card"><header><h3>${com.length?'Sem orçamento':'Escolha por onde começar'}</h3></header><div class="ds-list-linhas">${sem.map(linhaMais).join('')}</div></section>`:'')
+      +(n?pe(n):'')+`</div>`;
+    el.scrollTop=rola;
+    el.querySelector('#oVolta').onclick=voltar;
+    el.querySelectorAll('.ds-regua').forEach(box=>{const id=box.dataset.id; ligaRegua(box,v=>{V[id]=v; atualiza()})});
+    el.querySelectorAll('[data-mais]').forEach(b=>b.onclick=()=>{const c=ordem.find(x=>x.id===b.dataset.mais);
+      folhaOrcamento(c,{valor:agora(c),f:v=>{V[c.id]=v; entrou.add(c.id); falhou=false; pinta()}})});
+    const ok=el.querySelector('#oOk'); if(ok) ok.onclick=salva;
+  }
+  // mexer na régua: só o total e o botão do pé mudam; a lista não troca de lugar
+  function atualiza(){const n=mudou().length, tem=el.querySelector('.ct-salvar');
+    // o botão do pé entra e sai sem redesenhar a lista: o dedo continua na bolinha
+    if(n&&!tem){el.querySelector('.tl').insertAdjacentHTML('beforeend',pe(n)); el.querySelector('#oOk').onclick=salva}
+    if(!n&&tem) tem.remove();
+    const t=el.querySelector('#oTot'), total=ordem.filter(c=>V0[c.id]||entrou.has(c.id)).reduce((a,c)=>a+agora(c),0);
+    if(t) t.innerHTML=(oculto?'R$\u00a0••••':redondo(total))+'<i>por mês</i>';
+    const ok=el.querySelector('#oOk'); if(ok&&!ok.hasAttribute('aria-busy')) ok.textContent=falhou?'Tentar de novo':n===1?'Salvar a mudança':`Salvar as ${n} mudanças`}
+  function voltar(){if(!mudou().length) return fechaCheia();
+    const f=folha({titulo:'Sair sem salvar?',sub:'As mudanças nos orçamentos se perdem.',alerta:true,pe:botao('Sair sem salvar','text','id="sSai"')+botao('Continuar aqui','primary','data-cancela')});
+    f.querySelector('#sSai').onclick=()=>{fechaFolha(true); fechaCheia()}}
+  async function salva(){const ok=el.querySelector('#oOk'), M=mudou(); if(!M.length||ok.hasAttribute('aria-busy')) return; gira(ok,true);
+    const antes=M.map(c=>({id:c.id,valor:V0[c.id]}));
+    try{await GB.acao('conta.cat_orcamento',{itens:M.map(c=>({id:c.id,valor:V[c.id]}))}); const n=M.length; gira(ok,false); fechaCheia();
+      aviso(n===1?'Orçamento salvo':`${n} orçamentos salvos`,()=>GB.acao('conta.cat_orcamento',{itens:antes}).then(()=>{aviso('Orçamentos desfeitos'); carregar()}).catch(e=>aviso(e.message||'Não consegui desfazer.')))}
+    catch(e){gira(ok,false); falhou=true; pinta(); el.querySelector('#oOk').focus({preventScroll:true})}}
+  pinta(); el.querySelector('#oVolta').focus({preventScroll:true});
+}
+
+/* ── mover, em dois passos na mesma folha ── */
+function folhaMover(c){
+  const n=c.n_total, L=(D.categorias||[]).filter(x=>x.id&&x.id!==c.id&&(x.direcao===c.direcao||x.direcao==='BIDIRECTIONAL')).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const el=folha({titulo:`Mover ${quantas(n)} para`,grande:true,
+    meio:`<div class="ds-grade" role="group" aria-label="Categoria" data-variant="plain">${L.map(x=>`<button type="button" aria-pressed="false" data-para="${esc(x.id)}">${tile(x,40)}<span>${esc(x.nome)}</span></button>`).join('')}</div>`});
+  el.querySelectorAll('[data-para]').forEach(b=>b.onclick=()=>confirmaMover(c,L.find(x=>x.id===b.dataset.para)));
+}
+function confirmaMover(c,p){
+  const n=c.n_total, um=n===1;
+  const el=folha({titulo:`Mover tudo para ${p.nome}?`,voltar:()=>folhaMover(c),
+    sub:`${um?'A transação':`As ${quantas(n)}`} de ${c.nome}, de todo o histórico, ${um?'passa':'passam'} para ${p.nome}. Não dá para desfazer.`,
+    pe:CANCELA+botao(um?'Mover a transação':`Mover as ${quantas(n)}`,'primary','id="mOk"')});
+  el.querySelector('#mOk').onclick=e=>salvar(e.currentTarget,'cat_mover',{de:c.id,para:p.id},`${quantas(n)} em ${p.nome}`,null,'Não consegui mover agora. As transações continuam onde estavam.');
+}
+
+/* ── apagar ── */
+function folhaApagar(c){
+  const n=c.n_total, um=n===1;
+  if(!n){const el=folha({titulo:`Apagar ${c.nome}?`,sub:'Ela está vazia, então nada se perde.',alerta:true,pe:CANCELA+botao('Apagar categoria','danger','id="xOk"')});
+    el.querySelector('#xOk').onclick=e=>salvar(e.currentTarget,'cat_excluir',{id:c.id},'Categoria apagada',null,'Não consegui apagar agora. A categoria continua como estava.'); return}
+  const L=(D.categorias||[]).filter(x=>x.id&&x.id!==c.id).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const el=folha({titulo:`Apagar ${c.nome}?`,sub:'Não dá para desfazer.',alerta:true,grande:true,
+    meio:escolhas(um?'A transação que está nela':`As ${quantas(n)} que estão nela`,'xOp',[['outra',um?'Vai para outra categoria':'Vão para outra categoria'],['sem',um?'Fica sem categoria':'Ficam sem categoria']],'outra')
+      +`<div class="ds-campo" id="xParaC"><label for="xPara">Para qual</label><div class="ds-campo-caixa" data-select><select id="xPara" data-empty><option value="" disabled selected>Escolha a categoria</option>${L.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select>${I('abrir',20)}</div><small id="xParaE" hidden>Escolha para onde elas vão.</small></div>`,
+    pe:CANCELA+botao('Apagar categoria','danger','id="xOk"')});
+  const sel=el.querySelector('#xPara'), C=el.querySelector('#xParaC');
+  sel.onchange=()=>{sel.toggleAttribute('data-empty',!sel.value); C.removeAttribute('data-error'); el.querySelector('#xParaE').hidden=true};
+  el.querySelectorAll('input[name=xOp]').forEach(r=>r.onchange=()=>{C.hidden=r.value!=='outra'||!r.checked});
+  el.querySelector('#xOk').onclick=e=>{const jeito=el.querySelector('input[name=xOp]:checked').value;
+    if(jeito==='outra'&&!sel.value){C.setAttribute('data-error',''); el.querySelector('#xParaE').hidden=false; sel.focus(); return}
+    const para=jeito==='outra'?L.find(x=>x.id===sel.value):null;
+    salvar(e.currentTarget,'cat_excluir',{id:c.id,...(para?{mover_para:para.id}:{})},para?`Categoria apagada. Tudo foi para ${para.nome}`:'Categoria apagada',null,'Não consegui apagar agora. A categoria continua como estava.')};
+}
+
+/* ── “Outros”: só explica ── */
+function folhaEspecial(c){
+  if(!c) return; const el=folha({titulo:c.nome,sub:'Esta é uma categoria especial e não pode ser editada nem apagada.',pe:botao('Entendi','primary','data-cancela')});
+  el.querySelector('[data-cancela]').onclick=()=>fechaFolha();
+}
+
+/* ── valores escondidos, vindos do app ── */
+addEventListener('message',e=>{if(e.source!==parent||!e.data) return; if(typeof e.data.gbOculto==='boolean'&&e.data.gbOculto!==oculto){oculto=e.data.gbOculto; pintar()}});
+let largo=LARGO(); addEventListener('resize',()=>{if(LARGO()!==largo){largo=LARGO(); fechaMenu(); pintar()}});
+
+let tChega=null, BANCOS_LIDO=false;
+async function bancos(){
+  const [t,o]=await Promise.allSettled([GB.dados('painel_transacoes',{periodo:'ALL_HISTORY',por_pagina:10,extras:1}),GB.dados('painel_openfinance',{})]);
+  if(t.status==='fulfilled'){BANCOS=(t.value.conexoes||[]).filter(c=>c.grupo!=='manuais'); HIST=t.value.total||0} else {BANCOS=null; HIST=null}   // não deu para saber: segue com os dados dela
+  const G=o.status==='fulfilled'?(o.value.bancos_conectados||[]):[];
+  BANCOS_NOMES=G.filter(g=>(g.itens||[]).length).map(g=>g.nome); const ch=G.find(g=>g.sincronizando);
+  CHEGANDO=ch?('O '+ch.nome):''; if(BANCOS&&!BANCOS.length&&G.some(g=>(g.itens||[]).length)&&!ch) BANCOS=null;   // sem conta no painel mas com banco em Conexões: segue com os dados dela
+}
+async function carregar(){
+  ERRO='';
+  try{
+    if(!BANCOS_LIDO||CHEGANDO){BANCOS_LIDO=true; await bancos()}
+    clearTimeout(tChega); if(CHEGANDO) tChega=setTimeout(carregar,15000);   // o banco a caminho: lê de novo a cada 15 s, e troca quando chegar
+    if(semBanco()){D=FICT; return pintar()}
+    D=aplicaIcones(await GB.dados('painel_categorias',{periodo})); pintar()
+  }catch(e){ERRO=e.message||'erro'; D=null; pintar()}
+}
+/* a aba continua viva quando a pessoa troca de tela: ao voltar, lê por trás e só repinta se algo mudou (GB.aoMostrar, no kit) */
+if(GB.aoMostrar) GB.aoMostrar(async()=>{
+  if(ERRO||semBanco()) return ()=>{BANCOS_LIDO=false; carregar()};
+  if(!D) return;   // a primeira leitura ainda está vindo
+  const p=periodo, d=await GB.dados('painel_categorias',{periodo:p});
+  if(p===periodo&&D&&JSON.stringify(d)===JSON.stringify(D)) return;
+  return ()=>{if(p!==periodo) return false; D=aplicaIcones(d); ERRO=''; pintar()}
+},{ancora:'data-vai',ocupada:()=>!!CHEIA});
+pintar(); carregar();
+})();
+</script>
+<script>
+/* Código comum às três páginas: a sugestão de conectar outro banco. */
+(()=>{
+if(!window.GB||!GB.acao||!window.IntersectionObserver) return;
+const esc=GB.esc;
+const css=`
+.sbv{position:absolute;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--veu,rgba(0,0,0,.6))}
+html.gb-miolo .sbv{position:fixed;top:0;height:auto;bottom:0}
+.sbc{position:relative;box-sizing:border-box;width:min(340px,100%);max-height:100%;overflow:auto;background:#fff;color:#17191E;border-radius:var(--rModal,24px);padding:22px 20px 20px;text-align:center;font-family:inherit}
+.sbv .sbc:focus,.sbv .sbc:focus-visible{outline:none;box-shadow:none;border-radius:var(--rModal,24px)}
+.sbc .sbx{position:absolute;top:10px;right:10px;width:32px;height:32px;padding:0;display:grid;place-items:center;border:0;background:none;color:#61656B;border-radius:50%;cursor:pointer}
+.sbc .sbx:hover{background:#EAEDF1;color:#17191E}.sbc .sbx svg{width:14px;height:14px}
+.sbc .sbl{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 14px}
+.sbc .sbl hr{width:48px;border:0;border-top:2px dashed #D6D9DE;margin:0}
+.sbc .sbb{position:relative;box-sizing:border-box;width:40px;height:40px;border-radius:var(--r,8px);border:1px solid #E6E9ED;background:#fff;display:grid;place-items:center;font-weight:700;color:#61656B}
+.sbc .sbb img{width:30px;height:30px;object-fit:contain;border-radius:6px}
+.sbc .sbb.off img,.sbc .sbb.off span{filter:grayscale(1);opacity:.45}
+.sbc .sbb i{position:absolute;right:-6px;bottom:-6px;box-sizing:content-box;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff}
+.sbc .sbb i svg{width:10px;height:10px}
+.sbc .sbb i.ok{background:#21A531}.sbc .sbb i.no{background:#3A3D42}
+.sbc h3{font-size:1.06rem;line-height:1.3;font-weight:700;margin:0 0 8px;color:#17191E;letter-spacing:-.01em}
+.sbc p{font-size:.9rem;line-height:1.45;color:#3A3D42;margin:0 0 16px}
+.sbc p b.sai{color:#EF3B4D}.sbc p b.entra{color:#21A531}
+.sbc .sbgo{width:100%;min-height:44px;border:0;border-radius:var(--r,8px);background:#C1FF7E;color:#17191E;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer}
+.sbc .sbgo:hover{background:#A2E957}`;
+const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const V='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const logo=(src,nome,off)=>`<span class="sbb${off?' off':''}">${/^data:image\//.test(src||'')?`<img src="${esc(src)}" alt="">`:`<span>${esc((String(nome||'?').replace(/^banco\s+/i,'')[0]||'?').toUpperCase())}</span>`}<i class="${off?'no':'ok'}">${off?X:V}</i></span>`;
+const marcar=(acao,id)=>GB.acao('conta.'+acao,{id}).catch(()=>{});
+let item=null, naTela=false, feito=false, pedindo=false, ultima=0, voltas=0, tm=null;
+
+function mostrar(){
+  clearTimeout(tm);
+  if(feito||!item||!naTela||document.hidden) return;
+  if(document.body.classList.contains('com-modal')){tm=setTimeout(mostrar,1500); return}   // outra janela da aba aberta: espera
+  feito=true; const it=item;
+  const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
+  const fr=esc(it.frase).replace(/R\$\s?[\d.]+(,\d{2})?/,m=>`<b class="${it.cor==='entra'?'entra':'sai'}">${m}</b>`);
+  const v=document.createElement('div'); v.className='sbv';
+  v.innerHTML=`<div class="sbc" role="dialog" aria-modal="true" aria-labelledby="sbT" tabindex="-1"><button type="button" class="sbx" aria-label="Fechar">${X}</button>
+    <div class="sbl">${logo(it.conectado.logo,it.conectado.nome,false)}<hr>${logo(it.banco.logo,it.banco.curto,true)}</div>
+    <h3 id="sbT">${esc(it.titulo)}</h3><p>${fr}</p>
+    <button type="button" class="sbgo">Conectar ${esc(it.banco.curto)}</button></div>`;
+  document.body.appendChild(v); document.body.classList.add('com-modal');
+  parent.postMessage({gbFolha:true},'*');   // a barra de baixo da moldura sai de cima do modal
+  marcar('sb_vista',it.id);
+  const fechar=()=>{v.remove(); st.remove(); document.body.classList.remove('com-modal'); parent.postMessage({gbFolha:false},'*')};
+  v.querySelector('.sbx').onclick=()=>{marcar('sb_fechar',it.id); fechar()};
+  v.querySelector('.sbgo').onclick=()=>{marcar('sb_conectar',it.id); fechar();
+    GB.ir('#openfinance',{conectar:it.banco.id,nome:it.banco.nome})};
+  v.querySelector('.sbc').focus({preventScroll:true});
+}
+async function conferir(){
+  if(feito||item||pedindo) return; pedindo=true; ultima=Date.now(); let r={};
+  try{r=await GB.acao('conta.sb_ver',{})}catch(e){} pedindo=false;
+  if(r.item){item=r.item; mostrar()}
+  else if(r.gerando&&voltas++<6) setTimeout(conferir,10000);
+}
+/* aba escondida pela moldura não cruza a tela; ao voltar, mostra o que ficou guardado ou pergunta de novo */
+new IntersectionObserver(L=>{naTela=L[L.length-1].isIntersecting;
+  if(!naTela) return; if(item) mostrar(); else if(Date.now()-ultima>60000) conferir()}).observe(document.documentElement);
+document.addEventListener('visibilitychange',mostrar);
+})();
+</script>
