@@ -135,10 +135,9 @@ html body.gb{max-width:none;padding:0!important}
 const $=s=>document.querySelector(s), esc=GB.esc, num=(v,d=2)=>GB.num(v,d);
 if(!document.documentElement.dataset.tema) document.documentElement.dataset.tema='escuro';
 const Q=GB.params;
-let oculto=/[?&]oculto=1/.test(location.search);
+let oculto=GB.valoresOcultos();
 const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'';
 const liso=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
-const post=m=>{try{parent.postMessage(m,'*')}catch(e){}};
 const ir=(tela,params)=>GB.ir(['inicio','transacoes','categorias'].includes(tela)?tela:'#'+tela,params);
 const plural=(n,um,v)=>n===1?'1 '+um:num(n,0)+' '+v, quantas=n=>plural(n,'transação','transações');
 const reais=v=>'R$\u00a0'+num(Math.abs(v)), redondo=v=>'R$\u00a0'+num(Math.round(v),0);
@@ -193,7 +192,7 @@ document.addEventListener('keydown',e=>{
 
 /* ── folha (BottomSheet; no computador abre no centro) ── */
 let FOLHA=null, nId=0;
-function fechaFolha(silencio){if(!FOLHA) return; const f=FOLHA; FOLHA=null; f.j.remove(); if(!silencio) post({gbFolha:false}); if(!silencio&&f.volta&&f.volta.isConnected) f.volta.focus({preventScroll:true})}
+function fechaFolha(silencio){if(!FOLHA) return; const f=FOLHA; FOLHA=null; f.j.remove(); if(!silencio&&f.volta&&f.volta.isConnected) f.volta.focus({preventScroll:true})}
 function folha({titulo,sub='',meio='',pe='',grande=false,alerta=false,voltar=null,alto='',fechar=null}){
   const volta=FOLHA?FOLHA.volta:document.activeElement; fechaFolha(true);
   const id='f'+(++nId), j=document.createElement('div'); j.className='ct-janela';
@@ -201,7 +200,7 @@ function folha({titulo,sub='',meio='',pe='',grande=false,alerta=false,voltar=nul
     +`<header><div>${voltar?`<div class="ds-folha-nome"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Voltar" data-volta>${I('voltar',23)}</button><h2 id="${id}">${esc(titulo)}</h2></div>`:`<h2 id="${id}">${esc(titulo)}</h2>`}${sub?`<p id="${id}d">${esc(sub)}</p>`:''}</div>`
     +(alerta?'':`<span class="ds-folha-fecha"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Fechar" data-fecha>${I('fechar',23)}</button></span>`)+`</header>`
     +(alto?`<div class="ds-folha-alto">${alto}</div>`:'')+(meio?`<div class="ds-folha-meio">${meio}</div>`:'')+(pe?`<footer>${pe}</footer>`:'')+`</div></div>`;
-  $('#ct').appendChild(j); FOLHA={j,el:j.querySelector('.ds-folha'),volta,fechar}; post({gbFolha:true});
+  $('#ct').appendChild(j); FOLHA={j,el:j.querySelector('.ds-folha'),volta,fechar};
   const sai=()=>fechar?fechar():fechaFolha();
   j.querySelector('.ds-folha-fundo').addEventListener('mousedown',e=>{if(e.target===e.currentTarget) sai()});
   j.querySelectorAll('[data-fecha]').forEach(b=>b.onclick=sai); j.querySelectorAll('[data-cancela]').forEach(b=>b.onclick=()=>fechaFolha());
@@ -220,7 +219,7 @@ function faixaErro(el,msg){const m=el.querySelector('.ds-folha-meio')||el; m.que
 async function salvar(btn,acao,params,msg,desfazer,naoDeu){
   if(btn.hasAttribute('aria-busy')) return false;
   const el=btn.closest('.ds-folha'); if(el) faixaErro(el,''); gira(btn,true);
-  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); post({gbFolha:false}); aviso(msg,desfazer); carregar(); return r||true}
+  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
   catch(e){gira(btn,false); if(el&&!/nome/i.test(e.message||'')) faixaErro(el,naoDeu||'Não consegui salvar agora. Nada mudou.'); return e}
 }
 
@@ -267,7 +266,7 @@ const vazio=(t,p)=>`<section class="ds-vazio"><h2>${esc(t)}</h2>${p?`<p>${esc(p)
 const sk=(w,h,f='text')=>`<span class="ds-skeleton" data-shape="${f}" style="width:${w};${h?'height:'+h:''}"></span>`;
 
 /* ── os dados ── */
-let ANTIGO='', D=null, ERRO='', em=0, VELHA=false, BANCOS=null, CHEGANDO='', SEMBANCO=false, HIST=null;
+let ANTIGO='', D=null, ERRO='', em=0, BANCOS=null, CHEGANDO='', SEMBANCO=false, HIST=null;
 const RT={mes:0,M:{},pend:{},excl:new Set(),prefsOk:false,cats:[],seq:0};
 const MESES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function mesDe(off){const [y,m]=String(D&&D.mes||'').split('-').map(Number), n=new Date(), b=y&&m?new Date(y,m-1+off,1):new Date(n.getFullYear(),n.getMonth()+off,1);
@@ -349,9 +348,8 @@ function ofPorque(){const s=ofEstado(); if(!s.titulo) return;
   const j=el.querySelector('#ofJa'), r=el.querySelector('#ofRec'); if(j) j.onclick=()=>{fechaFolha(); ofAtualizar()}; if(r) r.onclick=()=>{fechaFolha(); ir('openfinance')}}
 async function ofAtualizar(){
   if(ofPedindo||ofAte>Date.now()||(D&&D.of&&D.of.estado==='atualizando')) return;
-  if(VELHA) return aviso('Recarregue para atualizar seus bancos.');
   ofPedindo=true; ofRecusa=''; pintarOf();
-  try{const r=await GB.acao('conta.of_atualizar',{}); if(D) D.of={...(D.of||{}),estado:'atualizando',iniciado_em:r.iniciado_em||new Date().toISOString(),erro:''}; ofVoltas=0; ofAcompanhar()}
+  try{const r=await GB.acao('conta.atualizar_bancos',{}); if(D) D.of={...(D.of||{}),estado:'atualizando',iniciado_em:r.iniciado_em||new Date().toISOString(),erro:''}; ofVoltas=0; ofAcompanhar()}
   catch(e){ofRecusa=e.message||'O servidor não aceitou o pedido.'; aviso(ofRecusa);
     const q=Date.parse((e.dados||{}).pode_de_novo_em||''); clearTimeout(tAte); ofAte=0;
     if(q>Date.now()){ofAte=q; tAte=setTimeout(()=>{ofAte=0; ofRecusa=''; pintarOf()},Math.min(q-Date.now(),2147483000))}}
@@ -359,10 +357,10 @@ async function ofAtualizar(){
 /* enquanto o servidor diz "atualizando", lê só o status a cada 10 s nos primeiros 15 min e depois a cada 60 s; quando termina,
    relê o painel uma vez e repinta com os números novos */
 function ofAcompanhar(){clearTimeout(tOf); const passo=ofVoltas++<90?10000:60000;
-  tOf=setTimeout(()=>GB.dados('painel_of_status',{}).then(o=>{
+  tOf=setTimeout(()=>GB.dados('conta.sincronizacao',{}).then(o=>{
     if(o.estado==='atualizando'){if(D) D.of={...D.of,...o}; pintarOf(); return ofAcompanhar()}
     if(!o.status_ok) return ofAcompanhar();   // status indisponível agora: não dá a atualização por terminada
-    return GB.dados('painel_inicio',{}).then(d=>{D=aplicaIcones(d); em=Date.now(); pintar(); if(SM) pintaSM();
+    return GB.dados('conta.resumo',{}).then(d=>{D=aplicaIcones(d); em=Date.now(); pintar(); if(SM) pintaSM();
       if(d.of&&d.of.estado!=='erro'&&!(d.of.falhas||[]).length) aviso('Pronto: seus bancos foram atualizados')})}).catch(()=>ofAcompanhar()),passo)}
 setInterval(()=>{if(!document.hidden) pintarOf()},30000);
 
@@ -371,7 +369,7 @@ const BRT_DIA=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',day:
 function carregarMes(off,forcar){
   if(SEMBANCO) return Promise.resolve();
   if(RT.pend[off]) return RT.pend[off]; if(RT.M[off]&&!forcar) return Promise.resolve(RT.M[off]);
-  const p=GB.dados('painel_ritmo',{mes:off,...(off===0?{texto:0}:{})}).then(d=>{if(!RT.prefsOk&&!(d.erros||[]).includes('prefs')){RT.excl=new Set(d.excluidas||[]); RT.prefsOk=true}
+  const p=GB.dados('conta.ritmo_de_gastos',{mes:off,...(off===0?{texto:0}:{})}).then(d=>{if(!RT.prefsOk&&!(d.erros||[]).includes('prefs')){RT.excl=new Set(d.excluidas||[]); RT.prefsOk=true}
       if(d.categorias&&d.categorias.length) RT.cats=d.categorias; return RT.M[off]=d}).catch(e=>RT.M[off]={erro:e.message})
     .finally(()=>{delete RT.pend[off]; if(off===RT.mes) pintaRitmo(); if(G_) pintaGastos()});
   RT.pend[off]=p; return p}
@@ -514,11 +512,13 @@ function corpo(){
   const d=D, h=new Date(), comeco=!SEMBANCO&&d.dia===1;
   let x='<div class="in-grade">';
   if(ANTIGO&&!SEMBANCO) x+=`<div class="in-larga">${banner(ANTIGO.replace(/^Mostrando os números de [^.]*\.\s*/,'')||'Assim que o banco responder, eu atualizo.','','warning',ANTIGO.match(/^Mostrando os números de [^.]*/)[0])}</div>`;
-  if(VELHA) x+=`<div class="in-larga">${banner('Recarregue para ver os detalhes e as transações.','recarrega','warning','O app foi atualizado')}</div>`;
   if(comeco){const tem=d.categorias&&d.categorias.com_orcamento>0; x+=card(titulo(`${Mai1(mesDe(0).nome)} começou do zero`,tem?'Os seus orçamentos já estão valendo.':'Boa hora para escolher quanto gastar em cada coisa.')+`<div><button type="button" class="ds-button" data-variant="secondary" data-size="md"${W()} id="vOrc">${tem?'Ver orçamentos':'Definir orçamentos'}</button></div>`,true)}
   x+=`<div class="in-larga"><section class="ds-card" data-padding="md" id="ritmoPn">${ritmoHtml()}</section></div>`
     +card(categoriasHtml())+card(noteiHtml())+card(parcelasHtml(),true)+'</div>';
   return x}
+/* o que a tela mostra, para o bot (GB.contexto): sem os desenhos */
+function dizer(){GB.contexto(ERRO?{erro:ERRO}:!D?null:SEMBANCO?{sem_banco:true,numeros:'de exemplo'}
+  :JSON.parse(JSON.stringify({...D,...(RT.mes?{ritmo_do_mes_aberto:RT.M[RT.mes]}:{})},(k,v)=>/^(logo|logos|icones)$/.test(k)?undefined:v)))}
 function pintar(){
   const wide=LARGO(); $('#ct').classList.toggle('in-largo',wide); $('#ct').classList.toggle('nv-tela',wide); $('#ct').classList.toggle('nv-celular',!wide);
   let r=corpo();
@@ -527,24 +527,24 @@ function pintar(){
     r=`<div class="in-olhar" id="olhar"><div class="in-olhar" inert>${r}</div></div><div class="ds-dock" data-convite${wide?' data-wide':' data-abas'}>${conv}</div>`}
   $('#tela').innerHTML=alto()+`<div class="nv-resto">${wide?`<div class="nv-coluna">${r}</div>`:r}</div>`;
   requestAnimationFrame(()=>{grafico(); colunas()});
+  dizer();
 }
 
 /* ── os toques ── */
-const pode=()=>{if(VELHA){aviso('Recarregue para ver os detalhes e as transações.'); return false} return !SEMBANCO};
+const pode=()=>{return !SEMBANCO};
 $('#ct').addEventListener('click',e=>{
   if(e.target.closest('#olhar,#olhar1')){const a=$('#conecta')||$('.ds-dock h2'); if(a&&!menosMov()) a.animate([{scale:1},{scale:1.03,offset:.3},{scale:1}],{duration:480,easing:'ease-out'}); return}
   const b=e.target.closest('button'); if(!b||!$('#ct').contains(b)||b.closest('.ct-janela')) return;
   if(b.dataset.of){if(b.dataset.of==='rec') return ir('openfinance'); return b.dataset.of==='porque'?ofPorque():ofAtualizar()}
   if(b.dataset.sd){if(!pode()) return; const G=D&&D[b.dataset.sd]; if(!G||!G.itens||!G.itens.length) return; return janelaSaldo(b.dataset.sd)}
   switch(b.id){
-    case 'olho': oculto=!oculto; post({gbOculto:oculto}); return pintar();
-    case 'menuIni': return post({gbMenu:true});
+    case 'olho': oculto=!oculto; GB.esconderValores(oculto); return pintar();
+    case 'menuIni': return GB.abrirMenu();
     case 'eu': return ir('conta');
     case 'conecta': case 'vConecta': return ir('openfinance');
     case 'vOrc': return ir('categorias',{orcamentos:1});
     case 'deNovo': return carregar();
     case 'rtDeNovo': carregarMes(RT.mes,true); return pintaRitmo();
-    case 'recarrega': try{parent.location.reload()}catch(x){location.reload()} return;
     case 'rtAnt': case 'rtProx': RT.mes=Math.max(-6,Math.min(0,RT.mes+(b.id==='rtAnt'?-1:1))); pintaRitmo(); carregarMes(RT.mes); return;
     case 'rtAjuda': return folha({titulo:'Como o ritmo é calculado',sub:'Somo os seus gastos dia a dia, neste mês e no anterior. Transferências entre as suas contas e dinheiro que foi para investimento não entram.'+(RT.excl.size?' As categorias que você tirou da soma ficam de fora nos dois meses.':''),pe:botao('Entendi','primary','data-cancela')});
     case 'rtValor': case 'rtVer': case 'rtFora': if(!pode()) return; return janelaGastos();
@@ -565,7 +565,7 @@ function janelaSaldo(k){
   // o olho fica ao lado do título (o mesmo do guia)
   const h2=el.querySelector('h2'), nome=document.createElement('div'); nome.className='ds-folha-nome'; h2.replaceWith(nome); nome.append(h2); nome.insertAdjacentHTML('beforeend',olho);
   el.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b||!SM) return;
-    if(b.hasAttribute('data-olho')){oculto=!oculto; post({gbOculto:oculto}); b.setAttribute('aria-label',oculto?'Mostrar valores':'Esconder valores'); b.innerHTML=I(oculto?'esconder':'ver',23); pintar(); return pintaSM()}
+    if(b.hasAttribute('data-olho')){oculto=!oculto; GB.esconderValores(oculto); b.setAttribute('aria-label',oculto?'Mostrar valores':'Esconder valores'); b.innerHTML=I(oculto?'esconder':'ver',23); pintar(); return pintaSM()}
     if(b.dataset.cc!=null){if(!T_.tipo) return; SM.sel=SM.sel===b.dataset.cc?'':b.dataset.cc; SM.pag=1; SM.passado=[]; SM.futuro=null; SM.futTodos=false; SM.ICX=null; carregaSM(); return pintaSM()}
     if(b.hasAttribute('data-mais')){SM=null; fechaFolha(); return ir('openfinance')}
     if(b.id==='futMais'){SM.futTodos=true; return pintaSM()}
@@ -573,10 +573,10 @@ function janelaSaldo(k){
     if(b.id==='smDeNovo'){SM.pag=1; SM.passado=[]; carregaSM(); return pintaSM()}});
   if(T_.tipo) carregaSM(); pintaSM()}
 function carregaSM(){const S=SM, meu=++S.seq; S.carregando=true; S.erro=false;
-  const p=GB.dados('painel_extrato',{tipo:SM_TXT[S.k].tipo,id:S.sel,pagina:S.pag}).then(d=>{if(SM!==S||meu!==S.seq) return; S.paginas=d.paginas||0; S.passado=S.pag===1?d.passado:S.passado.concat(d.passado); if(S.pag===1) S.futuro=d.futuro||[]});
-  // o ícone da categoria não vem do extrato: vem de painel_transacoes, das mesmas contas
+  const p=GB.dados('conta.extrato',{tipo:SM_TXT[S.k].tipo,id:S.sel,pagina:S.pag}).then(d=>{if(SM!==S||meu!==S.seq) return; S.paginas=d.paginas||0; S.passado=S.pag===1?d.passado:S.passado.concat(d.passado); if(S.pag===1) S.futuro=d.futuro||[]});
+  // o ícone da categoria não vem do extrato: vem de conta.transacoes, das mesmas contas
   if(S.pag===1&&!S.ICX){const ids=(S.sel?[S.sel]:D[S.k].itens.map(x=>x.id)).filter(Boolean).join(',');
-    GB.dados('painel_transacoes',{periodo:'ALL_HISTORY',por_pagina:15,conexoes:ids}).then(d=>{if(SM!==S) return; S.ICX={}; (d.itens||[]).forEach(t=>{S.ICX[liso(t.descricao)+'|'+Math.round(t.valor*100)]=t.categoria}); pintaSM()}).catch(()=>{})}
+    GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:15,conexoes:ids}).then(d=>{if(SM!==S) return; S.ICX={}; (d.itens||[]).forEach(t=>{S.ICX[liso(t.descricao)+'|'+Math.round(t.valor*100)]=t.categoria}); pintaSM()}).catch(()=>{})}
   p.catch(()=>{if(SM===S&&meu===S.seq) S.erro=true}).finally(()=>{if(SM!==S||meu!==S.seq) return; S.carregando=false; pintaSM()})}
 function pintaSM(){if(!SM) return; const el=document.querySelector('#sm'); if(!el) return; const S=SM, k=S.k, T_=SM_TXT[k], G=D[k], LG=D.logos||{}, wide=LARGO();
   const itens=[...G.itens].sort(k==='cartoes'?(a,b)=>(b.usado-a.usado):(a,b)=>(b.saldo||0)-(a.saldo||0));
@@ -616,7 +616,7 @@ function janelaGastos(dentro){G_={cat:dentro,falhou:false,sujo:false};
 function pintaGastos(novo){if(!G_) return; const off=RT.mes, M=RT.M[off], T=M&&M.tx, m=mesDe(off), wide=LARGO();
   const de=t=>t.categoria||SEM_CAT, soma=X=>X.filter(t=>!t.oculta).reduce((s,t)=>s+t.valor,0);
   const olho=`<button type="button" class="ds-icon-button" data-variant="ghost" aria-label="${oculto?'Mostrar valores':'Esconder valores'}" data-olho>${I(oculto?'esconder':'ver',23)}</button>`;
-  const fechar=()=>{const g=G_; G_=null; fechaFolha(); if(g&&g.sujo){RT.M={}; carregarMes(RT.mes,true); GB.dados('painel_inicio',{}).then(x=>{D=aplicaIcones(x); pintar()}).catch(()=>{})}};
+  const fechar=()=>{const g=G_; G_=null; fechaFolha(); if(g&&g.sujo){RT.M={}; carregarMes(RT.mes,true); GB.dados('conta.resumo',{}).then(x=>{D=aplicaIcones(x); pintar()}).catch(()=>{})}};
   const veio=(conteudo,vazio_)=>!T?(M&&!RT.pend[off]&&(M.erro||!M.tx)?banner('Não consegui ler as transações agora.','gDeNovo'):`<div class="ds-carrega" role="status" aria-busy="true"><span class="ds-so-leitor">Carregando transações</span><div aria-hidden="true"><div class="ds-list-linhas">${[58,72,46,64,52,68].map(w=>`<div class="ds-row" data-dois>${sk('40px','40px','tile')}<span class="ds-row-texto">${sk(w+'%')}${sk('34%')}</span>${sk('52px')}</div>`).join('')}</div></div></div>`):!T.length?vazio(vazio_):conteudo;
   let el, tit, sub='', meio, alto_='', pe='', voltar=null;
   if(G_.cat!==undefined){const cat=G_.cat, X=(T||[]).filter(t=>cat?de(t)===cat:!RT.excl.has(de(t))).sort((a,b)=>b.data.localeCompare(a.data)), fora=X.filter(t=>t.oculta).length;
@@ -634,7 +634,7 @@ function pintaGastos(novo){if(!G_) return; const off=RT.mes, M=RT.M[off], T=M&&M
   const h2=el.querySelector('h2'), cx=h2.closest('.ds-folha-nome'); if(cx) cx.insertAdjacentHTML('beforeend',olho); else {const nome=document.createElement('div'); nome.className='ds-folha-nome'; h2.replaceWith(nome); nome.append(h2); nome.insertAdjacentHTML('beforeend',olho)}
   const mm=el.querySelector('.ds-folha-meio'); if(mm) mm.scrollTop=rol;
   el.addEventListener('click',async e=>{const b=e.target.closest('button'); if(!b||!G_) return; const d=b.dataset;
-    if(b.hasAttribute('data-olho')){oculto=!oculto; post({gbOculto:oculto}); pintar(); return pintaGastos()}
+    if(b.hasAttribute('data-olho')){oculto=!oculto; GB.esconderValores(oculto); pintar(); return pintaGastos()}
     if(b.id==='gTodas'){G_.cat=''; return pintaGastos(true)}
     if(b.id==='gDeNovo'){carregarMes(RT.mes,true); return pintaGastos()}
     if(b.id==='gSoma') return tiraDaSoma(new Set());
@@ -645,7 +645,7 @@ function pintaGastos(novo){if(!G_) return; const off=RT.mes, M=RT.M[off], T=M&&M
 }
 async function tiraDaSoma(novo){const antes=new Set(RT.excl), meu=++RT.seq; RT.excl=novo; G_.falhou=false; pintaRitmo(); pintaGastos();
   const M=RT.M[RT.mes]; if(novo.size&&M&&(!M.tx||!M.tx_ant)) carregarMes(RT.mes,true);
-  try{await GB.acao('conta.ritmo_excluir',{categorias:[...novo]})}
+  try{await GB.acao('conta.tirar_do_ritmo',{categorias:[...novo]})}
   catch(e){if(meu!==RT.seq) return; RT.excl=antes; if(G_) G_.falhou=true; pintaRitmo(); pintaGastos()}}
 const txDe=id=>((RT.M[RT.mes]||{}).tx||[]).find(t=>t.id===id);
 async function contar(id,volta){const t=txDe(id); if(!t) return; const novo=volta!=null?volta:!t.oculta; t.oculta=novo; pintaGastos(); pintaRitmo();
@@ -683,12 +683,12 @@ function semelhantes(t,cat,sim){const marc=new Set(sim.map(x=>x.id)), k=sim.leng
 /* ── carregar ── */
 let BANCOS_NOMES=null, tChega=null;
 const aplicaIcones=d=>{if(d&&d.icones&&typeof d.icones==='object') ICONES=d.icones; return d};
-async function bancosOF(){try{const o=await GB.dados('painel_openfinance',{}), G=o.bancos_conectados||[];
+async function bancosOF(){try{const o=await GB.dados('conta.bancos',{}), G=o.bancos_conectados||[];
   BANCOS_NOMES=G.filter(g=>(g.itens||[]).length).map(g=>g.nome); const ch=G.find(g=>g.sincronizando); CHEGANDO=ch?('O '+ch.nome):''; return G}catch(e){return null}}
 async function carregar(){
   ERRO=''; D=null; pintar();
   try{
-    const d=aplicaIcones(await GB.dados('painel_inicio',{}));
+    const d=aplicaIcones(await GB.dados('conta.resumo',{}));
     {const f=document.getElementById('gb-vivo'), t=f?f.textContent.trim():''; ANTIGO=f&&f.classList.contains('velho')&&/^Mostrando os números/.test(t)?t:''}
     if(d&&d.conectado===false&&d.motivo) throw new Error(d.motivo);
     const vazio_=d&&d.contas&&!(d.contas.itens||[]).filter(x=>!x.manual).length&&!(d.cartoes.itens||[]).length&&!(d.investimentos.itens||[]).length;
@@ -698,24 +698,21 @@ async function carregar(){
     D=SEMBANCO?fict():d; em=Date.now();
     // o banco veio sem movimento: nem no histórico todo há transação
     if(!SEMBANCO&&!(d.ritmo&&(d.ritmo.accumulatedSpend||d.ritmo.lastMonthTotal))&&!(d.categorias&&d.categorias.top.length)){
-      try{const h=await GB.dados('painel_transacoes',{periodo:'ALL_HISTORY',por_pagina:10}); HIST=h.total||0; if(!HIST&&!BANCOS_NOMES) await bancosOF()}catch(e){HIST=null}}
+      try{const h=await GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:10}); HIST=h.total||0; if(!HIST&&!BANCOS_NOMES) await bancosOF()}catch(e){HIST=null}}
     pintar(); if(!SEMBANCO){carregarMes(0); if(d.of&&d.of.estado==='atualizando'){ofVoltas=0; ofAcompanhar()}}
   }catch(e){ERRO=e.message||'erro'; D=null; pintar()}
 }
 
-/* ── o app manda o tema e os valores escondidos; a moldura antiga não repassa as ações ── */
-let vistaPai=/[?&]miolo=1/.test(location.search);
-addEventListener('message',e=>{if(e.source!==parent||!e.data) return; if(e.data.gbVista) vistaPai=true;
-  if(typeof e.data.gbOculto==='boolean'&&e.data.gbOculto!==oculto){oculto=e.data.gbOculto; pintar()}
-  if(e.data.gbTema) requestAnimationFrame(()=>{grafico(); colunas()})});
-post({gbVista:true}); setTimeout(()=>{if(!vistaPai&&parent!==window){VELHA=true; if(D) pintar()}},2500);
+/* ── tema e valores escondidos mudam em qualquer tela ── */
+GB.aoEsconderValores(v=>{if(v!==oculto){oculto=v; pintar()}});
+new MutationObserver(()=>requestAnimationFrame(()=>{grafico(); colunas()})).observe(document.documentElement,{attributes:true,attributeFilter:['data-tema']});
 let largo=LARGO(), rz; addEventListener('resize',()=>{if(LARGO()!==largo){largo=LARGO(); fechaMenu(); pintar()} else {clearTimeout(rz); rz=setTimeout(grafico,150)}});
 /* a aba continua viva quando a pessoa troca de tela: ao voltar, lê por trás e só repinta se algo mudou (GB.aoMostrar, no kit) */
 if(GB.aoMostrar) GB.aoMostrar(async()=>{
   if(ERRO) return ()=>{carregar()};
   if(!D) return;   // a primeira leitura ainda está vindo
   const era=D, mes=RT.mes, exc=RT.seq;
-  const [d,r]=await Promise.all([GB.dados('painel_inicio',{}),SEMBANCO?null:GB.dados('painel_ritmo',{mes,...(mes===0?{texto:0}:{})}).catch(()=>null)]);
+  const [d,r]=await Promise.all([GB.dados('conta.resumo',{}),SEMBANCO?null:GB.dados('conta.ritmo_de_gastos',{mes,...(mes===0?{texto:0}:{})}).catch(()=>null)]);
   if(d.conectado===false) throw new Error(d.motivo||'erro');
   if(SEMBANCO){const tem=(d.contas&&d.contas.itens||[]).some(x=>!x.manual)||(d.cartoes&&d.cartoes.itens||[]).length||(d.investimentos&&d.investimentos.itens||[]).length;
     const G=tem?null:await bancosOF(); return tem||CHEGANDO||(G||[]).some(g=>(g.itens||[]).length)?()=>{carregar()}:undefined}
@@ -730,69 +727,5 @@ if(GB.aoMostrar) GB.aoMostrar(async()=>{
 },{falhou:()=>{const f=document.getElementById('gb-vivo'); ANTIGO=f&&/^Mostrando os números/.test(f.textContent.trim())?f.textContent.trim():''; if(D) pintar()}});
 pintar(); carregar();
 
-})();
-</script>
-<script>
-/* Código comum às três páginas: a sugestão de conectar outro banco. */
-(()=>{
-if(!window.GB||!GB.acao||!window.IntersectionObserver) return;
-const esc=GB.esc;
-const css=`
-.sbv{position:absolute;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--veu,rgba(0,0,0,.6))}
-html.gb-miolo .sbv{position:fixed;top:0;height:auto;bottom:0}
-.sbc{position:relative;box-sizing:border-box;width:min(340px,100%);max-height:100%;overflow:auto;background:#fff;color:#17191E;border-radius:var(--rModal,24px);padding:22px 20px 20px;text-align:center;font-family:inherit}
-.sbv .sbc:focus,.sbv .sbc:focus-visible{outline:none;box-shadow:none;border-radius:var(--rModal,24px)}
-.sbc .sbx{position:absolute;top:10px;right:10px;width:32px;height:32px;padding:0;display:grid;place-items:center;border:0;background:none;color:#61656B;border-radius:50%;cursor:pointer}
-.sbc .sbx:hover{background:#EAEDF1;color:#17191E}.sbc .sbx svg{width:14px;height:14px}
-.sbc .sbl{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 14px}
-.sbc .sbl hr{width:48px;border:0;border-top:2px dashed #D6D9DE;margin:0}
-.sbc .sbb{position:relative;box-sizing:border-box;width:40px;height:40px;border-radius:var(--r,8px);border:1px solid #E6E9ED;background:#fff;display:grid;place-items:center;font-weight:700;color:#61656B}
-.sbc .sbb img{width:30px;height:30px;object-fit:contain;border-radius:6px}
-.sbc .sbb.off img,.sbc .sbb.off span{filter:grayscale(1);opacity:.45}
-.sbc .sbb i{position:absolute;right:-6px;bottom:-6px;box-sizing:content-box;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff}
-.sbc .sbb i svg{width:10px;height:10px}
-.sbc .sbb i.ok{background:#21A531}.sbc .sbb i.no{background:#3A3D42}
-.sbc h3{font-size:1.06rem;line-height:1.3;font-weight:700;margin:0 0 8px;color:#17191E;letter-spacing:-.01em}
-.sbc p{font-size:.9rem;line-height:1.45;color:#3A3D42;margin:0 0 16px}
-.sbc p b.sai{color:#EF3B4D}.sbc p b.entra{color:#21A531}
-.sbc .sbgo{width:100%;min-height:44px;border:0;border-radius:var(--r,8px);background:#C1FF7E;color:#17191E;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer}
-.sbc .sbgo:hover{background:#A2E957}`;
-const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const V='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const logo=(src,nome,off)=>`<span class="sbb${off?' off':''}">${/^data:image\//.test(src||'')?`<img src="${esc(src)}" alt="">`:`<span>${esc((String(nome||'?').replace(/^banco\s+/i,'')[0]||'?').toUpperCase())}</span>`}<i class="${off?'no':'ok'}">${off?X:V}</i></span>`;
-const marcar=(acao,id)=>GB.acao('conta.'+acao,{id}).catch(()=>{});
-let item=null, naTela=false, feito=false, pedindo=false, ultima=0, voltas=0, tm=null;
-
-function mostrar(){
-  clearTimeout(tm);
-  if(feito||!item||!naTela||document.hidden) return;
-  if(document.body.classList.contains('com-modal')){tm=setTimeout(mostrar,1500); return}   // outra janela da aba aberta: espera
-  feito=true; const it=item;
-  const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
-  const fr=esc(it.frase).replace(/R\$\s?[\d.]+(,\d{2})?/,m=>`<b class="${it.cor==='entra'?'entra':'sai'}">${m}</b>`);
-  const v=document.createElement('div'); v.className='sbv';
-  v.innerHTML=`<div class="sbc" role="dialog" aria-modal="true" aria-labelledby="sbT" tabindex="-1"><button type="button" class="sbx" aria-label="Fechar">${X}</button>
-    <div class="sbl">${logo(it.conectado.logo,it.conectado.nome,false)}<hr>${logo(it.banco.logo,it.banco.curto,true)}</div>
-    <h3 id="sbT">${esc(it.titulo)}</h3><p>${fr}</p>
-    <button type="button" class="sbgo">Conectar ${esc(it.banco.curto)}</button></div>`;
-  document.body.appendChild(v); document.body.classList.add('com-modal');
-  parent.postMessage({gbFolha:true},'*');   // a barra de baixo da moldura sai de cima do modal
-  marcar('sb_vista',it.id);
-  const fechar=()=>{v.remove(); st.remove(); document.body.classList.remove('com-modal'); parent.postMessage({gbFolha:false},'*')};
-  v.querySelector('.sbx').onclick=()=>{marcar('sb_fechar',it.id); fechar()};
-  v.querySelector('.sbgo').onclick=()=>{marcar('sb_conectar',it.id); fechar();
-    GB.ir('#openfinance',{conectar:it.banco.id,nome:it.banco.nome})};
-  v.querySelector('.sbc').focus({preventScroll:true});
-}
-async function conferir(){
-  if(feito||item||pedindo) return; pedindo=true; ultima=Date.now(); let r={};
-  try{r=await GB.acao('conta.sb_ver',{})}catch(e){} pedindo=false;
-  if(r.item){item=r.item; mostrar()}
-  else if(r.gerando&&voltas++<6) setTimeout(conferir,10000);
-}
-/* aba escondida pela moldura não cruza a tela; ao voltar, mostra o que ficou guardado ou pergunta de novo */
-new IntersectionObserver(L=>{naTela=L[L.length-1].isIntersecting;
-  if(!naTela) return; if(item) mostrar(); else if(Date.now()-ultima>60000) conferir()}).observe(document.documentElement);
-document.addEventListener('visibilitychange',mostrar);
 })();
 </script>

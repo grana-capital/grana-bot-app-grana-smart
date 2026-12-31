@@ -64,10 +64,9 @@ html body.gb{max-width:none;padding:0!important}
 const $=s=>document.querySelector(s), esc=GB.esc, num=(v,d=2)=>GB.num(v,d);
 if(!document.documentElement.dataset.tema) document.documentElement.dataset.tema='escuro';
 const Q=GB.params;
-let oculto=/[?&]oculto=1/.test(location.search);
+let oculto=GB.valoresOcultos();
 const LARGO=()=>innerWidth>=840, W=()=>LARGO()?' data-wide':'';
 const liso=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
-const post=m=>{try{parent.postMessage(m,'*')}catch(e){}};
 const ir=(tela,params)=>GB.ir(['inicio','transacoes','categorias'].includes(tela)?tela:'#'+tela,params);
 const plural=(n,um,v)=>n===1?'1 '+um:num(n,0)+' '+v, quantas=n=>plural(n,'transação','transações');
 const reais=v=>'R$\u00a0'+num(Math.abs(v)), redondo=v=>'R$\u00a0'+num(Math.round(v),0);
@@ -123,7 +122,7 @@ document.addEventListener('keydown',e=>{
 
 /* ── folha (BottomSheet; no computador abre no centro) ── */
 let FOLHA=null, nId=0;
-function fechaFolha(silencio){if(!FOLHA) return; const f=FOLHA; FOLHA=null; f.j.remove(); if(!silencio) post({gbFolha:false}); if(!silencio&&f.volta&&f.volta.isConnected) f.volta.focus({preventScroll:true})}
+function fechaFolha(silencio){if(!FOLHA) return; const f=FOLHA; FOLHA=null; f.j.remove(); if(!silencio&&f.volta&&f.volta.isConnected) f.volta.focus({preventScroll:true})}
 function folha({titulo,sub='',meio='',pe='',grande=false,alerta=false,voltar=null,alto='',fechar=null}){
   const volta=FOLHA?FOLHA.volta:document.activeElement; fechaFolha(true);
   const id='f'+(++nId), j=document.createElement('div'); j.className='ct-janela';
@@ -131,7 +130,7 @@ function folha({titulo,sub='',meio='',pe='',grande=false,alerta=false,voltar=nul
     +`<header><div>${voltar?`<div class="ds-folha-nome"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Voltar" data-volta>${I('voltar',23)}</button><h2 id="${id}">${esc(titulo)}</h2></div>`:`<h2 id="${id}">${esc(titulo)}</h2>`}${sub?`<p id="${id}d">${esc(sub)}</p>`:''}</div>`
     +(alerta?'':`<span class="ds-folha-fecha"><button type="button" class="ds-icon-button" data-variant="ghost" aria-label="Fechar" data-fecha>${I('fechar',23)}</button></span>`)+`</header>`
     +(alto?`<div class="ds-folha-alto">${alto}</div>`:'')+(meio?`<div class="ds-folha-meio">${meio}</div>`:'')+(pe?`<footer>${pe}</footer>`:'')+`</div></div>`;
-  $('#ct').appendChild(j); FOLHA={j,el:j.querySelector('.ds-folha'),volta,fechar}; post({gbFolha:true});
+  $('#ct').appendChild(j); FOLHA={j,el:j.querySelector('.ds-folha'),volta,fechar};
   const sai=()=>fechar?fechar():fechaFolha();
   j.querySelector('.ds-folha-fundo').addEventListener('mousedown',e=>{if(e.target===e.currentTarget) sai()});
   j.querySelectorAll('[data-fecha]').forEach(b=>b.onclick=sai); j.querySelectorAll('[data-cancela]').forEach(b=>b.onclick=()=>fechaFolha());
@@ -150,7 +149,7 @@ function faixaErro(el,msg){const m=el.querySelector('.ds-folha-meio')||el; m.que
 async function salvar(btn,acao,params,msg,desfazer,naoDeu){
   if(btn.hasAttribute('aria-busy')) return false;
   const el=btn.closest('.ds-folha'); if(el) faixaErro(el,''); gira(btn,true);
-  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); post({gbFolha:false}); aviso(msg,desfazer); carregar(); return r||true}
+  try{const r=await GB.acao('conta.'+acao,params); gira(btn,false); fechaFolha(true); aviso(msg,desfazer); carregar(); return r||true}
   catch(e){gira(btn,false); if(el&&!/nome/i.test(e.message||'')) faixaErro(el,naoDeu||'Não consegui salvar agora. Nada mudou.'); return e}
 }
 
@@ -194,7 +193,7 @@ function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
   const pede=()=>{clearTimeout(tm); tm=null; const n=inp.value.trim(), d=desc(), meu=++seq;
     if(n.length<2||igual()||(veio&&veio.nome===n&&veio.desc===d)){pensa=false; pinta(); return chegou()}
     pensa=true; pinta();
-    GB.acao('conta.cat_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
+    GB.acao('conta.sugerir_icone',{nome:n,descricao:d,direcao:tipo()}).then(r=>{if(meu!==seq) return; pensa=false;
       if(r&&r.icone){veio={nome:n,desc:d,icone:r.icone}; if(pergunta) duvida=r.certeza===false?n:(d?duvida:'')}
       pinta(); chegou()},()=>{if(meu!==seq) return; pensa=false; pinta(); chegou()})};
   const muda=()=>{seq++; pensa=false; clearTimeout(tm); pinta(); tm=setTimeout(pede,650)};
@@ -207,7 +206,7 @@ function ligaIA(el,id,{tipo,era=null,pergunta=false,descId=id+'Desc'}){
     /** a categoria já foi criada ou salva como `nome`: se a IA ainda vai responder, guarda o ícone dela quando chegar */
     depois(nome,feito){if(igual()||pronta()||(!tm&&!pensa)) return; const n=inp.value.trim(), d=desc();
       depois=()=>{if(!(veio&&veio.nome===n&&veio.desc===d)) return; ICONES[nome]=veio.icone;
-        GB.acao('conta.cat_icone_guardar',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
+        GB.acao('conta.guardar_icone',{nome,icone:veio.icone}).then(()=>feito&&feito(),()=>{})};
       if(tm) pede()}}
 }
 
@@ -241,7 +240,7 @@ const nomePer=()=>F.periodo==='CUSTOM'&&F.de?`${curtoIso(F.de)} a ${curtoIso(F.a
 
 /* ── os dados ── */
 const POR=50;
-let D=null, ITENS=[], cats=[], conexoes=[], etiquetas=[], ERRO='', seq=0, FIM='', primeira=true, PRIMEIRA=null, HIST=null, fechouAviso=false, VELHA=false;
+let D=null, ITENS=[], cats=[], conexoes=[], etiquetas=[], ERRO='', seq=0, FIM='', primeira=true, PRIMEIRA=null, HIST=null, fechouAviso=false;
 let BANCOS=null, CHEGANDO='', BANCOS_NOMES=null, SEMBANCO=false, SEL=null, prog=null;
 const porId=id=>ITENS.find(t=>t.id===id), catDe=n=>cats.find(c=>c.nome===n);
 const entrou=t=>t.valor>0, quebra=s=>esc(s).replace(/([|*_/])/g,'$1\u200b');
@@ -325,7 +324,6 @@ const detConta=t=>{const c=cxDe(t); return c?(t.cartao||c.grupo==='cartoes'?`Car
 const nomeCx=c=>c.grupo==='cartoes'&&c.detalhe?`${c.nome} ${String(c.detalhe).replace(/\*+\s*/,'••')}`:c.nome;
 const temIA=()=>!!(D&&D.janela&&(D.janela.opcoes||[]).length);
 function avisos(){let h='';
-  if(VELHA) h+=`<aside class="ds-banner" data-tone="warning" role="status">${I('atencao',20)}<div><b>O app foi atualizado</b><p>Recarregue para poder mudar as transações.</p><button type="button" class="ds-banner-acao" id="recarrega">Recarregar</button></div></aside>`;
   if(prog&&prog.faltam>0){const pc=Math.round((prog.total-prog.faltam)/prog.total*100);
     h+=`<section class="ds-card" data-padding="md"><header class="ds-card-h"><span><b>Categorizando ${quantas(prog.total)}</b><small>${pc}% pronto. Elas vão mudando na lista.</small></span></header><div class="ds-progress" role="progressbar" aria-label="${pc}% das transações categorizadas" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" data-tone="brand" data-size="md"><i style="width:${pc}%"></i></div></section>`}
   else if(D&&D.sem_categoria>0&&!fechouAviso&&!nFiltros()&&!F.texto&&!SEL)
@@ -360,6 +358,10 @@ function barraSel(){if(!SEL) return '';
   const b=`<div class="ds-acoes" role="toolbar" aria-label="Ações da seleção"${W()}>${A.map(([k,r,ic])=>`<button type="button" data-sa="${k}"${!n&&k!=='apagar'&&k!=='conta'?' disabled':''}>${I(ic,s)}<span>${r}</span></button>`).join('')}</div>`;
   return wide?`<div class="tr-acoes">${b}</div>`:`<div class="tr-sel-pe"><div class="ds-pe">${b}</div></div>`}
 let fimObs=null;
+/* o que a tela mostra, para o bot (GB.contexto) */
+function dizer(){GB.contexto(ERRO?{erro:ERRO}:!D?null:SEMBANCO?{sem_banco:true,numeros:'de exemplo'}
+  :{filtros:limpos(),total:D.total,sem_categoria:D.sem_categoria,na_tela:ITENS.length,
+    transacoes:ITENS.slice(0,30).map(t=>({data:t.data,descricao:t.descricao,contraparte:t.contraparte,valor:t.valor,categoria:t.categoria,conta:t.conta}))})}
 function pintar(){
   const foco=document.activeElement&&document.activeElement.id==='q', pos=foco?$('#q').selectionStart:0, wide=LARGO();
   $('#ct').classList.toggle('tr-largo',wide);
@@ -373,15 +375,16 @@ function pintar(){
   $('#selPe').innerHTML=wide?'':barraSel();
   if(foco&&$('#q')){const q=$('#q'); q.focus({preventScroll:true}); try{q.setSelectionRange(pos,pos)}catch(e){}}
   if(fimObs) fimObs.disconnect(); const f=$('#fim'); if(f){fimObs=new IntersectionObserver(([x])=>{if(x.isIntersecting) mais()},{rootMargin:'600px'}); fimObs.observe(f)}
+  dizer();
 }
 /* só a lista, sem mexer no resto (o que está aberto continua aberto) */
 function pintaLista(){const l=$('#lista'); if(!l) return pintar(); l.innerHTML=lista(); const b=document.querySelector('.tr-escolhendo'); if(b||SEL) pintar()}
 
 /* ── carregar: 50 por vez, mais 50 quando chega perto do fim ── */
-let LOGO={};   // id da conexão → logo do banco (data URL), do painel_openfinance
+let LOGO={};   // id da conexão → logo do banco (data URL), do conta.bancos
 async function bancos(cx){
   BANCOS=(cx||[]).filter(c=>c.grupo!=='manuais');
-  try{const o=await GB.dados('painel_openfinance',{}), G=o.bancos_conectados||[];
+  try{const o=await GB.dados('conta.bancos',{}), G=o.bancos_conectados||[];
     G.forEach(g=>(g.itens||[]).forEach(i=>{const l=i.logo||g.logo; if(l) LOGO[i.id]=l}));
     BANCOS_NOMES=G.filter(g=>(g.itens||[]).length).map(g=>g.nome); const ch=G.find(g=>g.sincronizando); CHEGANDO=ch?('O '+ch.nome):'';
     if(!BANCOS.length&&G.some(g=>(g.itens||[]).length)&&!ch) BANCOS=null}
@@ -392,28 +395,28 @@ async function carregar(){
   const meu=++seq; ERRO=''; FIM=''; if(!SEMBANCO){D=null; ITENS=[]; pintar()}
   const p={...limpos(),pagina:1,por_pagina:POR}; if(primeira) p.extras=1; if(p.periodo==='CUSTOM') delete p.periodo;
   try{
-    const d=aplicaIcones(await GB.dados('painel_transacoes',p)); if(meu!==seq) return;
+    const d=aplicaIcones(await GB.dados('conta.transacoes',p)); if(meu!==seq) return;
     if(d.conexoes) conexoes=d.conexoes; if(d.etiquetas) etiquetas=d.etiquetas;
     if(primeira||CHEGANDO){await bancos(d.conexoes||conexoes); if(meu!==seq) return}
     primeira=false; SEMBANCO=BANCOS!==null&&!BANCOS.length;
     clearTimeout(tChega); if(SEMBANCO&&CHEGANDO) tChega=setTimeout(carregar,15000);
     const x=SEMBANCO?fict():d; D=x; ITENS=x.itens||[]; cats=x.categorias||cats;
-    if(!ITENS.length&&!nFiltros()&&!F.texto&&HIST===null&&!SEMBANCO){try{HIST=(await GB.dados('painel_transacoes',{periodo:'ALL_HISTORY',por_pagina:10})).total||0}catch(e){HIST=-1} if(meu!==seq) return}
+    if(!ITENS.length&&!nFiltros()&&!F.texto&&HIST===null&&!SEMBANCO){try{HIST=(await GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',por_pagina:10})).total||0}catch(e){HIST=-1} if(meu!==seq) return}
     pintar();
-    if(PRIMEIRA===null&&!SEMBANCO) GB.dados('painel_transacoes',{periodo:'ALL_HISTORY',status:'REVIEWED',por_pagina:10}).then(r=>{PRIMEIRA=!(r&&r.total)}).catch(()=>{PRIMEIRA=false});
+    if(PRIMEIRA===null&&!SEMBANCO) GB.dados('conta.transacoes',{periodo:'ALL_HISTORY',status:'REVIEWED',por_pagina:10}).then(r=>{PRIMEIRA=!(r&&r.total)}).catch(()=>{PRIMEIRA=false});
   }catch(e){if(meu!==seq) return; ERRO=e.message||'erro'; D=null; ITENS=[]; pintar()}
 }
 let indo=false;
 async function mais(){if(indo||!D||D.pagina>=D.paginas||FIM==='erro') return; indo=true; const meu=seq;
   const p={...limpos(),pagina:D.pagina+1,por_pagina:POR}; if(p.periodo==='CUSTOM') delete p.periodo;
-  try{const d=await GB.dados('painel_transacoes',p); if(meu!==seq) return; const ja=new Set(ITENS.map(t=>t.id)); ITENS.push(...(d.itens||[]).filter(t=>!ja.has(t.id))); D.pagina=d.pagina; D.paginas=d.paginas; D.total=d.total}
+  try{const d=await GB.dados('conta.transacoes',p); if(meu!==seq) return; const ja=new Set(ITENS.map(t=>t.id)); ITENS.push(...(d.itens||[]).filter(t=>!ja.has(t.id))); D.pagina=d.pagina; D.paginas=d.paginas; D.total=d.total}
   catch(e){if(meu===seq) FIM='erro'}
   indo=false; if(meu===seq) pintar()}
 
 /* ── o que cada toque faz ── */
-const pode=()=>{if(VELHA){aviso('Recarregue para poder mudar as transações.'); return false} return !SEMBANCO};
-function comecaSel(ids){SEL=new Set(ids); fechaMenu(); if(!LARGO()) post({gbBarra:true}); pintar()}
-function sai(){if(!SEL) return; SEL=null; if(!LARGO()) post({gbBarra:false}); pintar()}
+const pode=()=>{return !SEMBANCO};
+function comecaSel(ids){SEL=new Set(ids); fechaMenu(); if(!LARGO()) GB.esconderBarra(true); pintar()}
+function sai(){if(!SEL) return; SEL=null; if(!LARGO()) GB.esconderBarra(false); pintar()}
 function marca(id){if(!SEL) return comecaSel([id]); SEL.has(id)?SEL.delete(id):SEL.add(id); pintar()}
 async function revisar(L){const r=await GB.acao('conta.revisar',{itens:L.map(x=>({id:x.id,categoria:x.categoria,...(typeof x.score==='number'?{score:x.score}:{})}))}); return (r&&r.semelhantes)||[]}
 const marcaCat=(ids,cat)=>ids.forEach(id=>{const t=porId(id); if(t){t.categoria=cat; t.status='REVIEWED'}});
@@ -468,7 +471,6 @@ $('#ct').addEventListener('click',e=>{
     case 'vLimpa': case 'limpaTodos': return aplicar({categoria:'',direcao:'',conexoes:'',valor_min:'',valor_max:'',status:''});
     case 'deNovo': return carregar();
     case 'maisDeNovo': FIM=''; return mais();
-    case 'recarrega': try{parent.location.reload()}catch(x){location.reload()} return;
     case 'bFecha': fechouAviso=true; return pintar();
     case 'bIA': return folhaIA();
     case 'selSai': return sai();
@@ -477,7 +479,7 @@ $('#ct').addEventListener('click',e=>{
     case 'ordem': return menu(b,ORDENS.map(([k,r])=>({rot:r,sel:k===F.ordem,f:()=>aplicar({ordem:k})})),'Ordem da lista');
     case 'per': return LARGO()?menu(b,[...Object.keys(ROT).map(p=>({rot:ROT[p],sub:datas(p),sel:p===F.periodo,f:()=>aplicar({periodo:p,de:'',ate:''})})),{rot:'Escolher datas',sel:F.periodo==='CUSTOM',f:folhaDatas}],'Período'):folhaPeriodo();
     case 'maisTit': return menu(b,[{rot:'Selecionar várias',ic:'tarefas',f:()=>comecaSel([])},...(temIA()?[{rot:'Categorizar com IA',ic:'ia',f:folhaIA}]:[]),{rot:'Criar categoria',ic:'adicionar',f:()=>folhaNova({})},
-      {rot:oculto?'Mostrar valores':'Esconder valores',ic:oculto?'ver':'esconder',f:()=>{oculto=!oculto; post({gbOculto:oculto}); pintar()}}],'Opções de Transações');
+      {rot:oculto?'Mostrar valores':'Esconder valores',ic:oculto?'ver':'esconder',f:()=>{oculto=!oculto; GB.esconderValores(oculto); pintar()}}],'Opções de Transações');
   }
 });
 
@@ -581,7 +583,7 @@ function ficha(t){
   el.querySelector('#fSw').onclick=async e=>{if(!pode()) return; const s=e.currentTarget, fora=s.getAttribute('aria-checked')==='true'; s.setAttribute('aria-checked',String(!fora)); t.oculta=fora; pintaLista();
     try{await GB.acao('conta.ocultar',{ids:[t.id],ocultar:fora})}catch(x){t.oculta=!fora; s.setAttribute('aria-checked',String(fora)); pintaLista(); faixaErro(el,'Não consegui mudar agora. Ela continua como estava.')}};
   const sc=el.querySelector('#fConta'); if(sc) sc.onchange=async()=>{if(!pode()) return; const c=man.find(x=>x.id===sc.value);
-    try{await GB.acao('conta.conta_manual',{ids:[t.id],conta:sc.value}); t.conta_id=sc.value; t.conta=c?c.nome:t.conta; pintaLista(); aviso(`Agora em ${t.conta}`)}catch(x){sc.value=t.conta_id; faixaErro(el,'Não consegui trocar a conta agora. Ela continua como estava.')}};
+    try{await GB.acao('conta.trocar_conta_manual',{ids:[t.id],conta:sc.value}); t.conta_id=sc.value; t.conta=c?c.nome:t.conta; pintaLista(); aviso(`Agora em ${t.conta}`)}catch(x){sc.value=t.conta_id; faixaErro(el,'Não consegui trocar a conta agora. Ela continua como estava.')}};
   const ap=el.querySelector('#fApaga'); if(ap) ap.onclick=()=>folhaApagar([t.id]);
 }
 /* as etiquetas que todas têm, e um campo para pôr mais uma */
@@ -595,9 +597,9 @@ function ligaEtiquetas(box,ids,comeca=''){let v=comeca, erro='';
       +(outras.length?`<div class="tr-chips">${outras.map(e=>`<button type="button" class="ds-chip" data-size="sm" data-poe-e="${esc(e)}">${I('etiqueta',18)}<span>${esc(e)}</span></button>`).join('')}</div>`:'');
     if(foco){const i=box.querySelector('#etqIn'); i.focus({preventScroll:true}); i.setSelectionRange(v.length,v.length)}};
   const poe=async nome=>{const n=nome.trim().replace(/^#/,''); if(!n) return; if(!RE_ETQ.test(n)){erro='Use só letras, números, espaço e _ &amp; # @ $ * -'; return pinta(true)} if(!pode()) return;
-    try{const r=await GB.acao('conta.etiqueta',{ids,tag:n}), t0=(r&&r.tag)||n; T().forEach(t=>{if(!(t.tags||[]).includes(t0)) t.tags=[...(t.tags||[]),t0]}); if(r&&r.etiquetas) etiquetas=r.etiquetas; v=''; erro=''; pintaLista(); pinta(true)}
+    try{const r=await GB.acao('conta.etiquetar',{ids,tag:n}), t0=(r&&r.tag)||n; T().forEach(t=>{if(!(t.tags||[]).includes(t0)) t.tags=[...(t.tags||[]),t0]}); if(r&&r.etiquetas) etiquetas=r.etiquetas; v=''; erro=''; pintaLista(); pinta(true)}
     catch(e){erro='Não consegui salvar a etiqueta. Tente de novo.'; pinta(true)}};
-  const tira=async e=>{if(!pode()) return; try{const r=await GB.acao('conta.etiqueta',{ids,tag:e,remover:true}); T().forEach(t=>t.tags=(t.tags||[]).filter(x=>x!==e)); if(r&&r.etiquetas) etiquetas=r.etiquetas; erro=''; pintaLista(); pinta()}
+  const tira=async e=>{if(!pode()) return; try{const r=await GB.acao('conta.etiquetar',{ids,tag:e,remover:true}); T().forEach(t=>t.tags=(t.tags||[]).filter(x=>x!==e)); if(r&&r.etiquetas) etiquetas=r.etiquetas; erro=''; pintaLista(); pinta()}
     catch(x){erro='Não consegui salvar a etiqueta. Tente de novo.'; pinta()}};
   box.addEventListener('input',e=>{if(e.target.id!=='etqIn') return; v=e.target.value; erro=''; pinta(true)});
   // o iframe é sandbox sem allow-forms: o submit nunca chega. Enter e o + fazem o mesmo
@@ -625,7 +627,7 @@ function folhaCategoria(ids,{volta=null,busca:b0=''}={}){
     if(b.dataset.c!=null) usa(b.dataset.c)});
   async function usa(cat){if(!pode()) return; const f=FOLHA&&FOLHA.el; if(f) f.setAttribute('aria-busy','true');
     try{const sim=await revisar(T.map(x=>({id:x.id,categoria:cat,...(um&&x.sugestoes&&(x.sugestoes.find(s=>s.categoria===cat)||{}).score!=null?{score:x.sugestoes.find(s=>s.categoria===cat).score}:{})})));
-      PRIMEIRA=false; marcaCat(ids,cat); if(SEL){SEL=null; if(!LARGO()) post({gbBarra:false}); pintar()} else pintaLista();
+      PRIMEIRA=false; marcaCat(ids,cat); if(SEL){SEL=null; if(!LARGO()) GB.esconderBarra(false); pintar()} else pintaLista();
       if(sim.length) return folhaSemelhantes(ids,cat,sim,false);
       fechaFolha(); aviso(um?`Agora em ${cat}`:`${quantas(ids.length)} em ${cat}`)}
     catch(x){const g=FOLHA&&FOLHA.el; if(g){g.removeAttribute('aria-busy'); faixaErro(g,'Não consegui trocar a categoria agora. Ela continua como estava.')}}}
@@ -659,7 +661,7 @@ function folhaPrimeira(L){
     pe:(um?botao('Escolher outra','text','id="pOutra"'):'')+botao('Confirmar','primary','id="pOk"')});
   const o=el.querySelector('#pOutra'); if(o) o.onclick=()=>folhaCategoria(ids,{volta:()=>folhaPrimeira(L)});
   el.querySelector('#pOk').onclick=async e=>{const b=e.currentTarget; if(!pode()) return; gira(b,true); if(o) o.disabled=true; faixaErro(el,'');
-    try{const sim=await revisar(L); PRIMEIRA=false; L.forEach(t=>t.status='REVIEWED'); if(SEL){SEL=null; if(!LARGO()) post({gbBarra:false}); pintar()} else pintaLista();
+    try{const sim=await revisar(L); PRIMEIRA=false; L.forEach(t=>t.status='REVIEWED'); if(SEL){SEL=null; if(!LARGO()) GB.esconderBarra(false); pintar()} else pintaLista();
       if(uma&&sim.length) return folhaSemelhantes(ids,cs[0],sim,true); fechaFolha(); aviso(um?`Confirmada em ${cs[0]}`:`${quantas(ids.length)} confirmadas`)}
     catch(x){gira(b,false); if(o) o.disabled=false; faixaErro(el,'Não consegui confirmar agora. Tente de novo.')}}}
 /* criar categoria, com o ícone que nasce do nome (o mesmo de Categorias) */
@@ -702,20 +704,20 @@ function folhaApagar(ids){
     meio:M.length<=5?`<div class="tl-pergunta"><section class="ds-list" data-tone="card"><div class="ds-list-linhas">${M.map(t=>`<div class="ds-row" data-tone="default" data-dois><span class="ds-row-texto"><b>${esc(t.descricao)}</b><small>${esc(diaCurto(t.data)+' · '+t.conta)}</small></span><em class="ds-num">${oculto?'R$\u00a0••••':num(Math.abs(t.valor))}</em></div>`).join('')}</div></section></div>`:'',
     pe:CANCELA+botao(um?'Apagar':`Apagar as ${M.length}`,'danger','id="xOk"')});
   el.querySelector('#xOk').onclick=async e=>{const b=e.currentTarget; if(!pode()) return; gira(b,true); faixaErro(el,'');
-    try{await GB.acao('conta.excluir_manuais',{ids:M.map(t=>t.id)}); const fora=new Set(M.map(t=>t.id)); ITENS=ITENS.filter(t=>!fora.has(t.id)); D.total=Math.max(0,D.total-M.length); fechaFolha(); if(SEL){SEL=null; if(!LARGO()) post({gbBarra:false})} pintar(); aviso(um?'Transação apagada':`${quantas(M.length)} apagadas`)}
+    try{await GB.acao('conta.excluir_manuais',{ids:M.map(t=>t.id)}); const fora=new Set(M.map(t=>t.id)); ITENS=ITENS.filter(t=>!fora.has(t.id)); D.total=Math.max(0,D.total-M.length); fechaFolha(); if(SEL){SEL=null; if(!LARGO()) GB.esconderBarra(false)} pintar(); aviso(um?'Transação apagada':`${quantas(M.length)} apagadas`)}
     catch(x){gira(b,false); faixaErro(el,um?'Não consegui apagar agora. A transação continua na lista.':'Não consegui apagar agora. As transações continuam na lista.')}}}
 /* trocar a conta de várias anotadas por ela */
 function folhaConta(ids){
   const man=conexoes.filter(c=>c.grupo==='manuais'), T=ids.map(porId).filter(Boolean), eram=[...new Set(T.map(t=>t.conta_id))];
   const el=folha({titulo:`Conta de ${quantas(ids.length)}`,meio:escolhas('Contas manuais','ct',man.map(c=>[c.id,c.nome,'']),eram.length===1?eram[0]:''),fechar:()=>{fechaFolha(); sai()}});
   el.querySelectorAll('input[name=ct]').forEach(r=>r.onchange=async()=>{if(!pode()) return; const c=man.find(x=>x.id===r.value); faixaErro(el,'');
-    try{await GB.acao('conta.conta_manual',{ids,conta:r.value}); T.forEach(t=>{t.conta_id=r.value; t.conta=c?c.nome:t.conta}); fechaFolha(); sai(); aviso(`${quantas(ids.length)} em ${c?c.nome:'outra conta'}`,null)}
+    try{await GB.acao('conta.trocar_conta_manual',{ids,conta:r.value}); T.forEach(t=>{t.conta_id=r.value; t.conta=c?c.nome:t.conta}); fechaFolha(); sai(); aviso(`${quantas(ids.length)} em ${c?c.nome:'outra conta'}`,null)}
     catch(x){faixaErro(el,'Não consegui trocar a conta agora. Ela continua como estava.')}})}
 
 /* ── a IA trabalhando: o andamento vem do servidor ── */
 let tProg=null;
 async function progresso(){clearTimeout(tProg); if(SEMBANCO) return; const antes=prog&&prog.faltam>0;
-  try{prog=await GB.acao('conta.progresso',{})}catch(e){prog=null}
+  try{prog=await GB.acao('conta.progresso_da_categorizacao',{})}catch(e){prog=null}
   if(prog&&prog.faltam>0){tProg=setTimeout(progresso,3000); pintarAvisos()}
   else if(antes){prog=null; aviso('Terminei de categorizar. Confira as sugestões'); carregar()}
   else pintarAvisos()}
@@ -723,12 +725,8 @@ function pintarAvisos(){if(!D||ERRO) return; const velhos=[...document.querySele
   const ref=document.querySelector('#tl > .tr-conta')||document.querySelector('#tl > .tr-lista')||document.querySelector('#tl > .ds-vazio');
   velhos.forEach(x=>x.remove()); if(ref&&h) ref.insertAdjacentHTML('beforebegin',h)}
 
-/* ── a moldura antiga (área logada aberta antes desta versão) não repassa as ações: avisa para recarregar ── */
-const MIOLO=/[?&]miolo=1/.test(location.search); let vistaPai=MIOLO;
-addEventListener('message',e=>{if(e.source!==parent||!e.data) return; if(e.data.gbVista) vistaPai=true;
-  if(typeof e.data.gbOculto==='boolean'&&e.data.gbOculto!==oculto){oculto=e.data.gbOculto; pintar()}});
-post({gbVista:true}); setTimeout(()=>{if(!vistaPai&&parent!==window){VELHA=true; pintar()}},2500);
-let largo=LARGO(); addEventListener('resize',()=>{if(LARGO()!==largo){largo=LARGO(); fechaMenu(); if(SEL) post({gbBarra:!largo}); pintar()}});
+GB.aoEsconderValores(v=>{if(v!==oculto){oculto=v; pintar()}});
+let largo=LARGO(); addEventListener('resize',()=>{if(LARGO()!==largo){largo=LARGO(); fechaMenu(); if(SEL) GB.esconderBarra(!largo); pintar()}});
 if(/GranaSmartiOS|GranaSmartAndroid/.test(navigator.userAgent)) document.documentElement.classList.add('tr-app');
 /* a aba continua viva quando a pessoa troca de tela: ao voltar, lê por trás tudo o que ela já tinha rolado e só
    repinta se algo mudou (GB.aoMostrar, no kit) */
@@ -737,7 +735,7 @@ if(GB.aoMostrar) GB.aoMostrar(async()=>{
   if(!D) return;   // a primeira leitura ainda está vindo
   const meu=seq, k=Math.max(1,D.pagina||1), por=k>1?POR*2:POR, n=k>1?Math.ceil(k/2):1;
   const p={...limpos(),por_pagina:por}; if(p.periodo==='CUSTOM') delete p.periodo;
-  const L=[]; for(let i=1;i<=n;i+=4) L.push(...await Promise.all(Array.from({length:Math.min(4,n-i+1)},(_,j)=>GB.dados('painel_transacoes',{...p,pagina:i+j,...(i+j===1?{extras:1}:{})}))));
+  const L=[]; for(let i=1;i<=n;i+=4) L.push(...await Promise.all(Array.from({length:Math.min(4,n-i+1)},(_,j)=>GB.dados('conta.transacoes',{...p,pagina:i+j,...(i+j===1?{extras:1}:{})}))));
   const d=L[0], ja=new Set(), it=L.flatMap(x=>x.itens||[]).filter(t=>!ja.has(t.id)&&ja.add(t.id)), cx=(d.conexoes||[]).length?d.conexoes:conexoes;
   const novo={...d,itens:it,pagina:Math.max(1,Math.ceil(Math.min(n*por,d.total)/POR)),paginas:Math.max(1,Math.ceil(d.total/POR))};
   const cara=(I_,x,c,e,q)=>JSON.stringify([I_,x.total,x.sem_categoria,x.janela,c,e,q]);
@@ -748,71 +746,7 @@ if(GB.aoMostrar) GB.aoMostrar(async()=>{
     aplicaIcones(d); D=novo; ITENS=it; cats=d.categorias||cats; conexoes=cx; if(d.etiquetas) etiquetas=d.etiquetas; FIM=''; pintar();
     if(outra) bancos(cx).then(()=>{if(!SEL&&!MENU&&!FOLHA) pintar()})}
 },{ancora:'data-abre',ocupada:()=>!!SEL||indo});
-pintar(); carregar(); setTimeout(()=>{if(!VELHA) progresso()},2600);
+pintar(); carregar(); setTimeout(progresso,2600);
 
-})();
-</script>
-<script>
-/* Código comum às três páginas: a sugestão de conectar outro banco. */
-(()=>{
-if(!window.GB||!GB.acao||!window.IntersectionObserver) return;
-const esc=GB.esc;
-const css=`
-.sbv{position:absolute;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--veu,rgba(0,0,0,.6))}
-html.gb-miolo .sbv{position:fixed;top:0;height:auto;bottom:0}
-.sbc{position:relative;box-sizing:border-box;width:min(340px,100%);max-height:100%;overflow:auto;background:#fff;color:#17191E;border-radius:var(--rModal,24px);padding:22px 20px 20px;text-align:center;font-family:inherit}
-.sbv .sbc:focus,.sbv .sbc:focus-visible{outline:none;box-shadow:none;border-radius:var(--rModal,24px)}
-.sbc .sbx{position:absolute;top:10px;right:10px;width:32px;height:32px;padding:0;display:grid;place-items:center;border:0;background:none;color:#61656B;border-radius:50%;cursor:pointer}
-.sbc .sbx:hover{background:#EAEDF1;color:#17191E}.sbc .sbx svg{width:14px;height:14px}
-.sbc .sbl{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 14px}
-.sbc .sbl hr{width:48px;border:0;border-top:2px dashed #D6D9DE;margin:0}
-.sbc .sbb{position:relative;box-sizing:border-box;width:40px;height:40px;border-radius:var(--r,8px);border:1px solid #E6E9ED;background:#fff;display:grid;place-items:center;font-weight:700;color:#61656B}
-.sbc .sbb img{width:30px;height:30px;object-fit:contain;border-radius:6px}
-.sbc .sbb.off img,.sbc .sbb.off span{filter:grayscale(1);opacity:.45}
-.sbc .sbb i{position:absolute;right:-6px;bottom:-6px;box-sizing:content-box;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff}
-.sbc .sbb i svg{width:10px;height:10px}
-.sbc .sbb i.ok{background:#21A531}.sbc .sbb i.no{background:#3A3D42}
-.sbc h3{font-size:1.06rem;line-height:1.3;font-weight:700;margin:0 0 8px;color:#17191E;letter-spacing:-.01em}
-.sbc p{font-size:.9rem;line-height:1.45;color:#3A3D42;margin:0 0 16px}
-.sbc p b.sai{color:#EF3B4D}.sbc p b.entra{color:#21A531}
-.sbc .sbgo{width:100%;min-height:44px;border:0;border-radius:var(--r,8px);background:#C1FF7E;color:#17191E;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer}
-.sbc .sbgo:hover{background:#A2E957}`;
-const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const V='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const logo=(src,nome,off)=>`<span class="sbb${off?' off':''}">${/^data:image\//.test(src||'')?`<img src="${esc(src)}" alt="">`:`<span>${esc((String(nome||'?').replace(/^banco\s+/i,'')[0]||'?').toUpperCase())}</span>`}<i class="${off?'no':'ok'}">${off?X:V}</i></span>`;
-const marcar=(acao,id)=>GB.acao('conta.'+acao,{id}).catch(()=>{});
-let item=null, naTela=false, feito=false, pedindo=false, ultima=0, voltas=0, tm=null;
-
-function mostrar(){
-  clearTimeout(tm);
-  if(feito||!item||!naTela||document.hidden) return;
-  if(document.body.classList.contains('com-modal')){tm=setTimeout(mostrar,1500); return}   // outra janela da aba aberta: espera
-  feito=true; const it=item;
-  const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
-  const fr=esc(it.frase).replace(/R\$\s?[\d.]+(,\d{2})?/,m=>`<b class="${it.cor==='entra'?'entra':'sai'}">${m}</b>`);
-  const v=document.createElement('div'); v.className='sbv';
-  v.innerHTML=`<div class="sbc" role="dialog" aria-modal="true" aria-labelledby="sbT" tabindex="-1"><button type="button" class="sbx" aria-label="Fechar">${X}</button>
-    <div class="sbl">${logo(it.conectado.logo,it.conectado.nome,false)}<hr>${logo(it.banco.logo,it.banco.curto,true)}</div>
-    <h3 id="sbT">${esc(it.titulo)}</h3><p>${fr}</p>
-    <button type="button" class="sbgo">Conectar ${esc(it.banco.curto)}</button></div>`;
-  document.body.appendChild(v); document.body.classList.add('com-modal');
-  parent.postMessage({gbFolha:true},'*');   // a barra de baixo da moldura sai de cima do modal
-  marcar('sb_vista',it.id);
-  const fechar=()=>{v.remove(); st.remove(); document.body.classList.remove('com-modal'); parent.postMessage({gbFolha:false},'*')};
-  v.querySelector('.sbx').onclick=()=>{marcar('sb_fechar',it.id); fechar()};
-  v.querySelector('.sbgo').onclick=()=>{marcar('sb_conectar',it.id); fechar();
-    GB.ir('#openfinance',{conectar:it.banco.id,nome:it.banco.nome})};
-  v.querySelector('.sbc').focus({preventScroll:true});
-}
-async function conferir(){
-  if(feito||item||pedindo) return; pedindo=true; ultima=Date.now(); let r={};
-  try{r=await GB.acao('conta.sb_ver',{})}catch(e){} pedindo=false;
-  if(r.item){item=r.item; mostrar()}
-  else if(r.gerando&&voltas++<6) setTimeout(conferir,10000);
-}
-/* aba escondida pela moldura não cruza a tela; ao voltar, mostra o que ficou guardado ou pergunta de novo */
-new IntersectionObserver(L=>{naTela=L[L.length-1].isIntersecting;
-  if(!naTela) return; if(item) mostrar(); else if(Date.now()-ultima>60000) conferir()}).observe(document.documentElement);
-document.addEventListener('visibilitychange',mostrar);
 })();
 </script>
