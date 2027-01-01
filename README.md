@@ -1,4 +1,4 @@
-# Grana Smart, a Grana Bot app
+# Minhas finanças, a Grana Bot app
 
 The person's Grana Smart account: the bot's tools (spending, categories, budgets, investments, banks, Pix) and the screens Início,
 Transações and Categorias.

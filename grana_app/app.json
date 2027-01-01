@@ -1,6 +1,6 @@
 {
  "id": "grana-smart",
- "name": "Grana Smart",
+ "name": "Minhas finanças",
  "category": "Finanças",
  "about": "A sua conta do Grana Smart. Na conversa, o bot consulta gastos, saldos, parcelas e investimentos, organiza categorias e orçamentos e prepara Pix. As telas são Início, com saldos e ritmo de gastos, Transações e Categorias. Você pode pedir mudanças em qualquer uma delas pela conversa.",
  "access": [
