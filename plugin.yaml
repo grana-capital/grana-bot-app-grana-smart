@@ -1,6 +1,35 @@
 name: app-grana-smart
-version: 0.3.0
-description: "Início, Transações e Categorias da sua conta."
+version: 0.4.0
+description: "Sua conta na conversa: gastos, saldos, investimentos e Pix, com as telas Início, Transações e Categorias."
 author: Grana Capital
 kind: standalone
-provides_tools: []
+provides_tools:
+  - resumo_financeiro
+  - gastos_do_mes
+  - total_de_gastos_do_mes
+  - gastos_por_categoria
+  - buscar_transacoes
+  - parcelas_futuras
+  - lancamentos_futuros_cartao
+  - historico_de_saldo
+  - contas_conectadas
+  - investimentos
+  - categorias
+  - automacoes
+  - retrospectiva
+  - comentar_transacao
+  - mudar_categoria
+  - ocultar_transacoes
+  - definir_orcamentos
+  - instituicao_no_open_finance
+  - atualizar_dados_bancos
+  - situacao_da_atualizacao
+  - contas_para_pagamento
+  - validar_chave_pix
+  - bancos_para_transferencia
+  - preparar_transferencia
+  - bancos_com_biometria
+  - historico_de_pix
+  - historico_com_favorecido
+  - status_do_pagamento
+  - reenviar_comprovante

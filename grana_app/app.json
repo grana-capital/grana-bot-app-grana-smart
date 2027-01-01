@@ -2,11 +2,12 @@
  "id": "grana-smart",
  "name": "Grana Smart",
  "category": "Finanças",
- "about": "As telas da sua conta: Início, com saldos e ritmo de gastos, Transações e Categorias. Você pode pedir mudanças em qualquer uma delas pela conversa.",
+ "about": "A sua conta do Grana Smart. Na conversa, o bot consulta gastos, saldos, parcelas e investimentos, organiza categorias e orçamentos e prepara Pix. As telas são Início, com saldos e ritmo de gastos, Transações e Categorias. Você pode pedir mudanças em qualquer uma delas pela conversa.",
  "access": [
-  "Seus saldos, transações e categorias do Grana Smart. As telas também gravam o que você edita nelas, como categoria, comentário e orçamento."
+  "Seus saldos, transações, categorias e investimentos do Grana Smart. Na conversa e nas telas, ele também grava o que você pede, como categoria, comentário e orçamento.",
+  "Suas contas e quem você já pagou, para preparar Pix e transferências."
  ],
- "limits": "Não movimenta dinheiro.",
+ "limits": "Não movimenta dinheiro sozinho. O Pix só sai quando você autoriza no banco, com a sua biometria.",
  "pages": [
   {
    "file": "inicio.html",
@@ -74,5 +75,6 @@
   "grana.guardar_icone",
   "grana.tirar_do_ritmo",
   "grana.atualizar_bancos"
- ]
+ ],
+ "leave_warning": true
 }
