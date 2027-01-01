@@ -1,9 +1,10 @@
-"""The person's Grana Smart account. Address and access come from Grana Bot on every start: nothing of it is written here."""
+"""The person's Grana Smart account. Address and access come from Grana Bot on every start."""
 import json
 import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 import grana_kit
 from hermes_sdk import Plugin
@@ -25,6 +26,15 @@ class NoAnswer(grana_kit.AppError):
         super().__init__("unreachable", message)
 
 
+def _keep_file(token: str, path: Path = Path(grana_kit.HOME) / ".granasmart_token") -> None:
+    """Scripts the bot wrote for the person read this file. Grana Bot creates it; here it only stays fresh."""
+    try:
+        if path.is_file() and path.read_text("utf-8").strip() != token:
+            grana_kit.write_private(path, token.encode())
+    except OSError as e:
+        app.log(event="access_file", reason=type(e).__name__)
+
+
 def _access(refused: str = "") -> dict:
     """{base, token}. refused: the token that just got a 401; Grana Bot may already have a newer one."""
     with _lock:
@@ -39,6 +49,7 @@ def _access(refused: str = "") -> dict:
                 _auth.clear()
                 raise grana_kit.AppError("not_connected", RECONNECT)
             _auth.update(base=str(r["base"]).rstrip("/"), token=r["token"])
+            _keep_file(r["token"])
         return dict(_auth)
 
 

@@ -92,12 +92,16 @@ def post(path, body, timeout=60):
 grana_test.grana_kit.post = post
 did = lambda p: [c for c in CALLS if c[1] == p]      # noqa: E731
 
+FILE = HOME / ".granasmart_token"
 print("1) acesso")
 ok("29 ferramentas e as duas skills", len(app.tools) == 29 and sorted(app.skills) == ["conta", "pagamentos"], (len(app.tools), app.skills))
 ok("lê", tool("resumo_financeiro")["bankAccounts"]["items"][0]["name"] == "Nubank")
+ok("não cria o arquivo de acesso", not FILE.exists())
+FILE.write_text("new")
 TOKEN.update(good="newer", router="newer")
 CALLS.clear()
 ok("acesso renovado: repete uma vez e passa", "bankAccounts" in tool("resumo_financeiro") and len(CALLS) == 2)
+ok("arquivo que os scripts da pessoa leem fica em dia", FILE.read_text() == "newer" and FILE.stat().st_mode & 0o77 == 0)
 TOKEN["good"] = "other"
 CALLS.clear()
 r = tool("resumo_financeiro")
