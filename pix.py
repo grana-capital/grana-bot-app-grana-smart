@@ -69,11 +69,46 @@ def _log(**what) -> None:
         f.write(json.dumps({"ts": round(time.time(), 3), **what}, ensure_ascii=False) + "\n")
 
 
+AWAKE, WATCH = 30 * 60, 24 * 3600      # the machine stays up for the first; until the second, it looks whenever it is up
+
+
+def _ended(t: dict, job: dict) -> str:
+    """The sentence for the person, when the bank finished or refused."""
+    amount = t.get("amount") if t.get("amount") is not None else job.get("amount")
+    who = (t.get("receiverName") or job.get("receiver") or "").strip()
+    what = (f" de {_brl(amount)}" if amount is not None else "") + (f" para {who.title() if who.isupper() else who}" if who else "")
+    if t["status"] == "COMPLETED":
+        return f"✅ Pix confirmado: o banco concluiu o pagamento{what}."
+    return f"❌ O Pix{what} não foi concluído pelo banco, então nada saiu da sua conta. Se quiser, me peça que eu preparo um link novo."
+
+
+def _brl(v) -> str:
+    return "R$ " + f"{float(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _look(job: dict, say) -> float | None:
+    """Only reads. Nothing here registers, repeats or authorizes a Pix."""
+    for t in _read_ok("/payments/transfers/history", {"limit": 50}).get("recentTransfers") or []:
+        if t.get("transferId") == job["id"] and t.get("status") in ("COMPLETED", "FAILED"):
+            say(_ended(t, job))
+            return None
+    return 20 if time.time() - job["started"] < AWAKE else 60
+
+
+def _tell(text: str, *, cid: str = "", notify: bool = True) -> dict:
+    """In the chat that prepared it. Prepared outside the app's chat, it also goes out on the channel the person chose."""
+    return app.say(text, cid=cid, notify=not cid)
+
+
+WATCHING = app.follow("pix.json", _look, limit=WATCH, awake=AWAKE, say=_tell)
+
+
 def _watch(tid, amount, receiver: str) -> bool:
-    """Asks Grana Bot to follow the Pix and tell the person when the bank finishes or refuses."""
+    """Follows the Pix, to tell the person when the bank finishes or refuses."""
     try:
-        return grana_kit.post("pix", {"id_transferencia": tid, "valor": amount, "recebedor": receiver}, timeout=10)[0] == 200
-    except (OSError, ValueError):
+        return bool(tid) and (WATCHING.start(str(tid), id=str(tid), amount=amount, receiver=receiver) or True)
+    except (OSError, ValueError) as e:
+        app.log(event="pix_not_watched", reason=type(e).__name__)
         return False
 
 
@@ -268,7 +303,7 @@ def preparar_transferencia(origem: Annotated[str, Field(description="id da conta
         "aviso": ("Nada saiu da conta. O usuário toca no link e confirma com a biometria, sem abrir o app do banco (se for a primeira vez com "
                   "esse banco, ele cria o vínculo antes; nas próximas é só confirmar). O link vale poucos dias. " if by_bio else
                   "Nada saiu da conta. O usuário precisa abrir o link e autorizar no banco com biometria. ") + "Nunca diga que o pagamento foi feito.",
-        "acompanhamento": ("Vou avisar sozinho nesta conversa quando o banco concluir ou recusar (pode dizer isso ao usuário)." if watched else
+        "acompanhamento": ("Vou avisar sozinho quando o banco concluir ou recusar (pode dizer isso ao usuário). Se ele demorar mais de 30 minutos para autorizar, o aviso pode atrasar." if watched else
                            "Sem acompanhamento automático: se ele perguntar, use status_do_pagamento."),
         **({"valor_obs": "o valor do código só aparece na hora de confirmar o pagamento"} if by_bio and d.get("amount") is None else {}),
         **({"biometria_indisponivel": no_bio} if no_bio else {})}

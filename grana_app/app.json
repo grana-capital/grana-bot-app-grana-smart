@@ -40,6 +40,12 @@
     "icon": "categorias"
    },
    "header": false
+  },
+  {
+   "file": "pagamentos.html",
+   "title": "Pagamentos",
+   "name": "Pagamentos",
+   "summary": "Pix e transferências feitos por aqui, e quem você costuma pagar."
   }
  ],
  "services": [
@@ -49,7 +55,8 @@
   "pace",
   "statement",
   "banks",
-  "sync_status"
+  "sync_status",
+  "payments"
  ],
  "actions": [
   "review",

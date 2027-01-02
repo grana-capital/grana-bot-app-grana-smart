@@ -40,12 +40,17 @@ def request(method, path, params=None, body=None, timeout=30):
         return 200, CATS
     if path == "/categories/transactions":
         return 201, {"transactions": [{"_id": T, "amount": -10, "description": "Padaria", "categorization": {"category": "Casa"}}]}
+    if path == "/payments/transfers/history":
+        return 200, {"summary": {"timesPaid": 2}, "recipients": [{"receiverName": "Ana", "timesTransferred": 2, "receiverPixKey": "a@b.com"}],
+                     "recentTransfers": [{"transferId": "t1", "receiverName": None, "amount": 10, "status": "FAILED", "reason": "Saldo insuficiente"}]}
     if path == "/financial-data/sync" and method == "POST":
         return 429, {"message": "Há pouco.", "nextAllowedAt": "2099-01-01T00:00:00Z"}
     return 200, {}
 
 
 screens.request = request
+pages = importlib.import_module(f"{app.plugin.__name__}.pages")
+pages.request = request
 
 d = app.service("transactions", periodo="CURRENT_MONTH")
 ok("transações no formato da página", d["itens"][0]["descricao"] == "Padaria" and d["itens"][0]["valor"] == -10, d)
@@ -59,6 +64,9 @@ app.service("keep_icon", nome="Casa", icone="moradia")
 ok("vêm uma vez só, e a troca vale", app.service("categories")["icones"]["Casa"] == "moradia" and OLD["n"] == n)
 ok("categoria que mudou de nome leva o ícone", app.service("edit_category", id=CATS[0]["_id"], nome="lar", descricao="x", direcao="DEBIT", icone="moradia")["ok"]
    and edits.icons() == {"Lazer": "viagem", "Lar": "moradia"}, edits.icons())
+d = app.service("payments")
+ok("pagamentos no formato da página", d["vezes_pago"] == 2 and d["favorecidos"][0]["chave"] == "a@b.com" and d["recentes"][0]["nome"] == "—"
+   and d["recentes"][0]["motivo"] == "Saldo insuficiente" and (app.plugin.app.shared / "payments.json").is_file(), d)
 ok("período inválido é recusado", app.service("categories", periodo="XX")["error"]["code"] == "invalid")
 SENT.clear()
 ok("edição inválida não chega à conta", app.service("hide", ids=["x"])["error"]["code"] == "invalid" and not SENT)
@@ -67,12 +75,12 @@ e = app.service("update_banks")["error"]
 ok("recusa traz o motivo e a hora", e["message"] == "Há pouco." and e["pode_de_novo_em"].startswith("2099"), e)
 for st in (-1, 500):
     DOWN["st"] = st
-    ok(f"conta sem resposta ({st}) não vira lista vazia", all(app.service(x)["error"]["code"] == "unreachable" for x in ("transactions", "categories", "pace", "statement", "banks")))
+    ok(f"conta sem resposta ({st}) não vira lista vazia", all(app.service(x)["error"]["code"] == "unreachable" for x in ("transactions", "categories", "pace", "statement", "banks", "payments")))
     ok(f"edição sem resposta ({st}) é contada", "Não consegui" in app.service("hide", ids=[T])["error"]["message"])
 DOWN["st"] = 401
 ok("o aviso de acesso vencido fala com a pessoa, na leitura e na edição", all("Diga ao usuário" not in e["message"] and "reconectar" in e["message"]
    for e in (app.service("overview")["error"], app.service("transactions")["error"], app.service("hide", ids=[T])["error"])))
-ok("acesso vencido pede para reconectar", all(app.service(x).get("connected") is False for x in ("overview", "transactions", "banks", "sync_status")))
+ok("acesso vencido pede para reconectar", all(app.service(x).get("connected") is False for x in ("overview", "transactions", "banks", "sync_status", "payments")))
 DOWN["st"] = 0
 ai = importlib.import_module(f"{app.plugin.__name__}.icon_ai")
 

@@ -5,11 +5,9 @@ import re
 import grana_kit
 
 from . import edits, screens
-from .core import app
+from .core import app, request
 
 EXPIRED = "A conexão com a sua conta expirou: escreva *reconectar* na conversa."
-READ = {"overview": None, "transactions": screens._fonte_transacoes, "categories": screens._fonte_categorias, "pace": screens._fonte_ritmo,
-        "statement": screens._fonte_extrato, "banks": screens._fonte_openfinance, "sync_status": screens._fonte_of_status}
 CHANGE = {"review": "revisar", "hide": "ocultar", "comment": "comentar", "tag": "etiqueta", "delete_manual": "excluir_manuais",
           "move_manual": "conta_manual", "categorize_since": "categorizar_desde", "categorize_progress": "progresso",
           "create_category": "criar_categoria", "edit_category": "cat_editar", "delete_category": "cat_excluir",
@@ -32,7 +30,7 @@ def _opening(name: str, p: dict) -> bool:
     if name == "transactions":
         return str(p.get("pagina", 1)) == "1" and p.keys() <= {"periodo", "pagina", "por_pagina", "extras", "ordem", "status"}
     return {"overview": not p, "pace": str(p.get("mes", 0)) == "0", "categories": p.get("periodo") == "CURRENT_MONTH",
-            "banks": not p}.get(name, False)
+            "banks": not p, "payments": not p}.get(name, False)
 
 
 def _keep_copy(name: str, p: dict, d: dict) -> None:
@@ -49,6 +47,25 @@ def _keep_copy(name: str, p: dict, d: dict) -> None:
 def _overview(p: dict) -> tuple[int, dict]:
     d = screens.app_inicio()
     return (200, d) if d.get("conectado") else (401, {})
+
+
+def _payments(p: dict) -> tuple[int, dict]:
+    """Who the person paid through here, and how each Pix ended."""
+    st, d = request("GET", "/payments/transfers/history", {"limit": 20})
+    if st != 200 or not isinstance(d, dict):
+        return (st if st != 200 else 502), {}
+    return 200, {
+        "conectado": True, "vezes_pago": (d.get("summary") or {}).get("timesPaid", 0),
+        "favorecidos": [{"nome": r.get("receiverName") or "—", "vezes": r.get("timesTransferred"), "banco": r.get("lastReceiverBank"),
+                         "proprio": bool(r.get("isOwnAccount")), "chave": r.get("receiverPixKey"), "ultima": r.get("lastDate")}
+                        for r in (d.get("recipients") or [])[:12]],
+        "recentes": [{"data": t.get("date"), "valor": t.get("amount"), "nome": t.get("receiverName") or "—", "status": t.get("status"),
+                      "banco": t.get("originBank"), "proprio": bool(t.get("isOwnAccount")), "motivo": t.get("reason")}
+                     for t in (d.get("recentTransfers") or [])[:15]]}
+
+
+READ = {"overview": None, "transactions": screens._fonte_transacoes, "categories": screens._fonte_categorias, "pace": screens._fonte_ritmo,
+        "statement": screens._fonte_extrato, "banks": screens._fonte_openfinance, "sync_status": screens._fonte_of_status, "payments": _payments}
 
 
 def _reading(name, fn):

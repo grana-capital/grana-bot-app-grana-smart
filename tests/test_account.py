@@ -1,7 +1,10 @@
 """The tools against a fake account on localhost. No real account, no Pix. Run with: app testar"""
+import importlib
 import json
 import os
+import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -77,15 +80,13 @@ srv = HTTPServer(("127.0.0.1", 0), Account)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 app = grana_test.load(__file__)
 ok, tool = app.ok, app.tool
-WATCHED, ROUTER = [], {"down": False}
+ROUTER = {"down": False}
 
 
 def post(path, body, timeout=60):
     if ROUTER["down"]:
         raise OSError
-    if path == "pix":
-        WATCHED.append(body)
-        return 200, {}
+    assert path == "gstoken", path      # the Pix is followed here, not by Grana Bot
     return 200, {"token": TOKEN["router"], "base": f"http://127.0.0.1:{srv.server_port}"}
 
 
@@ -165,7 +166,10 @@ ok("nenhuma recusa chegou à conta", sent() == [])
 r = pay(chave_pix="111.444.777-35", valor=62.9)
 ok("por biometria: link, e não pago", r["registrada"] and r["pago"] is False and r["modo"] == "pix_por_biometria" and "Nunca diga" in r["aviso"]
    and sent()[-1]["jsr"] is True and sent()[-1]["returnUrl"].startswith("https://granasmart.com.br"), r)
-ok("pede o acompanhamento", WATCHED[-1] == {"id_transferencia": "t1", "valor": 62.9, "recebedor": ""} and "avisar sozinho" in r["acompanhamento"])
+pix = importlib.import_module(app.plugin.__name__ + ".pix") if hasattr(app.plugin, "__name__") else next(m for n, m in list(sys.modules.items()) if n.endswith(".pix") and hasattr(m, "WATCHING"))
+job = pix.WATCHING.jobs().get("t1", {})
+ok("acompanha o Pix aqui, sem guardar chave nem link", "avisar sozinho" in r["acompanhamento"] and job.get("amount") == 62.9
+   and "111444777" not in json.dumps(job).replace(".", "").replace("-", "") and "http" not in json.dumps(job), job)
 ok("biometria=false e conta própria: link do banco", pay(chave_pix="a@b.com", valor=1, biometria=False)["modo"] == pay(conta_destino="c2", valor=1)["modo"] == "link_do_banco"
    and "jsr" not in sent()[-1] and "jsr" not in sent()[-2])
 ok("copia e cola sem valor", "valor_obs" in pay(copia_e_cola=" 000201 ") and sent()[-1]["destinationQrCode"] == "000201" and "amount" not in sent()[-1])
@@ -194,4 +198,38 @@ for k, t in (("111.444.777-35", "cpf"), ("11222333000181", "cnpj"), ("2198888777
 ok("comprovante: id não vira outro caminho", tool("reenviar_comprovante", id_transferencia="../x")["error_type"] == "invalid_arguments" and "path" in tool("reenviar_comprovante", id_transferencia="t1"))
 ok("nunca chama as rotas que pagam", not any(c[1] in ("/payments/jsr-pay", "/payments/instant-pix") for c in CALLS))
 ok("aviso ao remover", "Pix" in app.service("grana.leave_warning")["text"])
+print("5) Pix: aviso quando o banco termina")
+pix.WATCHING.stop("t1")
+ANSWER.pop(("POST", "/payments/transfers"), None)
+HIST = "GET", "/payments/transfers/history"
+look = lambda j, out: pix._look(j, out.append)      # noqa: E731
+j = {"id": "t1", "amount": 10, "receiver": "", "started": time.time()}
+for status, text in (("PENDING", None), ("PROCESSING", None), ("COMPLETED", "✅ Pix confirmado: o banco concluiu o pagamento de R$ 1.234,50 para Loja X."),
+                     ("FAILED", "❌ O Pix de R$ 1.234,50 para Loja X não foi concluído pelo banco, então nada saiu da sua conta.")):
+    ANSWER[HIST] = 200, {"recentTransfers": [{"transferId": "outro", "status": "COMPLETED"}, {"transferId": "t1", "status": status, "amount": 1234.5, "receiverName": "LOJA X"}]}
+    out = []
+    wait = look(j, out)
+    ok(f"{status}: " + ("avisa e encerra" if text else "espera, sem avisar"), (wait is None and out[0].startswith(text)) if text else (wait == 20 and not out), (wait, out))
+ok("sem valor nem nome a frase sai inteira", pix._ended({"status": "COMPLETED"}, {}) == "✅ Pix confirmado: o banco concluiu o pagamento.")
+ANSWER[HIST] = 200, {"recentTransfers": []}
+out = []
+ok("Pix de outra transferência não avisa, e depois de 30 min olha mais devagar", look({**j, "started": time.time() - pix.AWAKE - 1}, out) == 60 and not out)
+n = len(sent())
+ANSWER[HIST] = "drop"
+pix.WATCHING.RETRY = .05
+pix.WATCHING.start("t1", id="t1", amount=10, receiver="Ana", cid="c1")
+time.sleep(.3)
+ok("conta fora do ar: continua acompanhando, sem avisar", "t1" in pix.WATCHING.jobs() and not app.said)
+ANSWER[HIST] = 200, {"recentTransfers": [{"transferId": "t1", "status": "COMPLETED", "amount": 10, "receiverName": "Ana"}]}
+pix.WATCHING.wake()
+time.sleep(.5)
+ok("avisa uma vez, na conversa que preparou", len(app.said) == 1 and app.said[0]["cid"] == "c1" and app.said[0]["notify"] is False and "Ana" in app.said[0]["text"]
+   and not pix.WATCHING.jobs(), app.said)
+pix._watch("t3", 5, "")
+time.sleep(.3)
+pix.WATCHING.stop("t3")
+pix._tell("x")
+ok("fora da conversa do app, avisa pelo canal da pessoa", app.said[-1]["notify"] is True and app.said[-1]["cid"] == "")
+ok("acompanhar nunca registra um Pix", len(sent()) == n)
+
 app.end()

@@ -1,0 +1,29 @@
+<!-- gb:pagina pecas=StatusTag,EmptyState -->
+<style>
+.pg-valor{display:grid;justify-items:end;gap:var(--ds-space-4);white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<script>
+const {html,ui}=GB;
+const SITUACAO={COMPLETED:null,PROCESSING:['Processando','neutral'],FAILED:['Não saiu','danger']};
+function quando(dt,semHora){
+  const d=new Date(dt); if(!dt||isNaN(d)) return '';
+  const h=new Date(), o=new Date(h.getFullYear(),h.getMonth(),h.getDate()-1), igual=x=>d.toDateString()===x.toDateString();
+  const dia=igual(h)?'Hoje':igual(o)?'Ontem':d.getDate()+' '+d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
+  return semHora?dia.toLowerCase():dia+', '+d.getHours()+'h'+(d.getMinutes()?String(d.getMinutes()).padStart(2,'0'):'')}
+const recente=x=>{const e=x.status in SITUACAO?SITUACAO[x.status]:['Esperando você','warning'];
+  return {titulo:x.nome, texto:[x.proprio&&'Sua outra conta',quando(x.data),x.banco&&'do '+x.banco,x.motivo].filter(Boolean).join(', '),
+    valor:html`<span class="pg-valor">${x.valor==null?'':GB.reais(x.valor)}${e?ui.selo(e[0],e[1]):''}</span>`}};
+const favorecido=x=>{const u=quando(x.ultima,true), v=x.vezes||0,
+    t=[x.proprio&&'conta sua',x.chave&&'chave '+x.chave,x.banco,u&&(/^(hoje|ontem)$/.test(u)?'a última '+u:'a última em '+u)].filter(Boolean).join(', ');
+  return {titulo:x.nome, texto:t&&t[0].toUpperCase()+t.slice(1), valor:GB.num(v,0)+(v===1?' vez':' vezes')}};
+GB.pagina({titulo:'Pagamentos', texto:'O que você pagou por aqui, e quem você costuma pagar.',
+  fonte:()=>GB.servico('payments',{},{copia:true}),
+  antes:d=>d.connected===false?ui.vazio({titulo:'Sem conexão com a sua conta',texto:'Escreva reconectar na conversa para ver os pagamentos.',icone:'link',botao:ui.botao('Abrir a conversa','reconectar',{tipo:'primary',cheio:false})}):ui.parada(d),
+  desenhar:d=>{const n=d.vezes_pago||0;
+    return [!d.recentes.length&&!d.favorecidos.length?ui.vazio({titulo:'Nenhum pagamento ainda',texto:'Peça na conversa: “paga R$ 50 para a Ana”. Você autoriza no banco.',icone:'pix'}):'',
+      d.recentes.length?ui.lista({titulo:'Recentes',itens:d.recentes.map(recente),pe:n?html`<p>${GB.num(n,0)} ${n===1?'pagamento saiu':'pagamentos saíram'} por aqui.</p>`:''}):'',
+      d.favorecidos.length?ui.lista({titulo:'Quem você paga',itens:d.favorecidos.map(favorecido)}):'',
+      ui.mais('Como o pagamento acontece?',html`<p>Você pede, eu mostro quem recebe e quanto. O dinheiro só sai quando você abre o link e autoriza no seu banco, com o rosto ou a digital.</p>`),
+      ui.mais('O Granito paga sozinho?',html`<p>Nunca. Eu também não peço a senha nem o código do banco.</p>`)]},
+  acoes:{reconectar:()=>GB.pedir('reconectar')}});
+</script>
