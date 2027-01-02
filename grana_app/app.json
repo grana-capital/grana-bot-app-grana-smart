@@ -43,38 +43,38 @@
   }
  ],
  "services": [
-  "grana.resumo",
-  "grana.transacoes",
-  "grana.categorias",
-  "grana.ritmo_de_gastos",
-  "grana.extrato",
-  "grana.bancos",
-  "grana.sincronizacao"
+  "overview",
+  "transactions",
+  "categories",
+  "pace",
+  "statement",
+  "banks",
+  "sync_status"
  ],
  "actions": [
-  "grana.revisar",
-  "grana.ocultar",
-  "grana.comentar",
-  "grana.etiquetar",
-  "grana.excluir_manuais",
-  "grana.trocar_conta_manual",
-  "grana.categorizar_desde",
+  "review",
+  "hide",
+  "comment",
+  "tag",
+  "delete_manual",
+  "move_manual",
+  "categorize_since",
   {
-   "name": "grana.progresso_da_categorizacao",
+   "name": "categorize_progress",
    "changes": false
   },
-  "grana.criar_categoria",
-  "grana.editar_categoria",
-  "grana.excluir_categoria",
-  "grana.mover_categoria",
-  "grana.definir_orcamento",
+  "create_category",
+  "edit_category",
+  "delete_category",
+  "move_category",
+  "set_budget",
+  "keep_icon",
+  "leave_out_of_pace",
+  "update_banks",
   {
-   "name": "grana.sugerir_icone",
+   "name": "suggest_icon",
    "changes": false
-  },
-  "grana.guardar_icone",
-  "grana.tirar_do_ritmo",
-  "grana.atualizar_bancos"
+  }
  ],
  "leave_warning": true
 }

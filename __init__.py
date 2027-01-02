@@ -1,5 +1,5 @@
 """Grana Smart app: the bot's tools for the person's account, and the account pages. No tool moves money."""
-from . import banks, money, pix  # noqa: F401  (each one declares its tools)
+from . import banks, icon_ai, money, pages, pix  # noqa: F401  (each one declares its tools, or what the pages call)
 from .core import app, plugin  # noqa: F401
 
 

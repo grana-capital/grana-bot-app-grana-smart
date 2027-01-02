@@ -1,0 +1,75 @@
+"""What the account pages call: each reading and each change, by name."""
+import json
+import re
+
+import grana_kit
+
+from . import edits, screens
+from .core import app
+
+READ = {"overview": None, "transactions": screens._fonte_transacoes, "categories": screens._fonte_categorias, "pace": screens._fonte_ritmo,
+        "statement": screens._fonte_extrato, "banks": screens._fonte_openfinance, "sync_status": screens._fonte_of_status}
+CHANGE = {"review": "revisar", "hide": "ocultar", "comment": "comentar", "tag": "etiqueta", "delete_manual": "excluir_manuais",
+          "move_manual": "conta_manual", "categorize_since": "categorizar_desde", "categorize_progress": "progresso",
+          "create_category": "criar_categoria", "edit_category": "cat_editar", "delete_category": "cat_excluir",
+          "move_category": "cat_mover", "set_budget": "cat_orcamento", "keep_icon": "cat_icone_guardar",
+          "leave_out_of_pace": "ritmo_excluir", "update_banks": "of_atualizar"}
+
+
+def _opening(name: str, p: dict) -> bool:
+    """Is this what a page asks when it opens? Searches, filters and other pages of the list are not kept."""
+    if name == "transactions":
+        return str(p.get("pagina", 1)) == "1" and p.keys() <= {"periodo", "pagina", "por_pagina", "extras", "ordem", "status"}
+    return {"overview": not p, "pace": str(p.get("mes", 0)) == "0", "categories": p.get("periodo") == "CURRENT_MONTH",
+            "banks": not p}.get(name, False)
+
+
+def _keep_copy(name: str, p: dict, d: dict) -> None:
+    """The last answer, for the page to show while the machine wakes up. The name of the file is the one GB.servico looks for."""
+    parts = [f"{k}-{p[k]}" for k in sorted(p)]
+    if not _opening(name, p) or not all(re.fullmatch(r"[\w-]+", x, re.A) for x in parts):
+        return
+    try:
+        grana_kit.write_private(app.shared / (".".join([name, *parts]) + ".json"), json.dumps(d, ensure_ascii=False).encode())
+    except OSError as e:
+        app.log(event="copy_not_kept", reason=type(e).__name__)
+
+
+def _overview(p: dict) -> tuple[int, dict]:
+    d = screens.app_inicio()
+    return (200, d) if d.get("conectado") else (401, {})
+
+
+def _reading(name, fn):
+    def read(**p):
+        try:
+            st, d = (fn or _overview)(p)
+        except ValueError as e:
+            raise grana_kit.AppError("invalid", str(e)) from None
+        if st in (401, 403):
+            raise grana_kit.AppError("not_connected", "A conexão com a sua conta expirou: escreva *reconectar* na conversa.")
+        if st != 200:
+            raise grana_kit.AppError("unreachable", "Não consegui consultar sua conta agora.")
+        if name in ("overview", "transactions", "categories"):
+            d = {**d, "icones": edits.icons()}
+        _keep_copy(name, p, d)
+        return d
+    app.service(name)(read)
+
+
+def _changing(name, action):
+    def change(**p):
+        try:
+            st, d = edits.change(action, p)
+        except ValueError as e:
+            raise grana_kit.AppError("invalid", str(e)) from None
+        if st != 200:
+            raise grana_kit.AppError("refused", d.pop("erro"), **d)
+        return d
+    app.service(name)(change)
+
+
+for _n, _f in READ.items():
+    _reading(_n, _f)
+for _n, _a in CHANGE.items():
+    _changing(_n, _a)

@@ -1,5 +1,5 @@
 name: app-grana-smart
-version: 0.4.2
+version: 0.5.0
 description: "Sua conta na conversa: gastos, saldos, investimentos e Pix, com as telas Início, Transações e Categorias."
 author: Grana Capital
 kind: standalone
