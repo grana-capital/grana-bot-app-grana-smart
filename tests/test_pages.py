@@ -1,5 +1,6 @@
 """What the pages call, against a fake account. Nothing leaves this computer. Run with: app testar"""
 import importlib
+import os
 from types import SimpleNamespace
 
 import grana_kit
@@ -17,6 +18,7 @@ def account(name, params=None):
 
 
 grana_kit.account = account
+os.environ["OPENROUTER_BASE_URL"] = "http://127.0.0.1:9/llm/v1"
 app = grana_test.load(__file__)
 ok = app.ok
 core, screens, edits = (importlib.import_module(f"{app.plugin.__name__}.{m}") for m in ("core", "screens", "edits"))
@@ -68,6 +70,8 @@ for st in (-1, 500):
     ok(f"conta sem resposta ({st}) não vira lista vazia", all(app.service(x)["error"]["code"] == "unreachable" for x in ("transactions", "categories", "pace", "statement", "banks")))
     ok(f"edição sem resposta ({st}) é contada", "Não consegui" in app.service("hide", ids=[T])["error"]["message"])
 DOWN["st"] = 401
+ok("o aviso de acesso vencido fala com a pessoa, na leitura e na edição", all("Diga ao usuário" not in e["message"] and "reconectar" in e["message"]
+   for e in (app.service("overview")["error"], app.service("transactions")["error"], app.service("hide", ids=[T])["error"])))
 ok("acesso vencido pede para reconectar", all(app.service(x).get("connected") is False for x in ("overview", "transactions", "banks", "sync_status")))
 DOWN["st"] = 0
 ai = importlib.import_module(f"{app.plugin.__name__}.icon_ai")
@@ -81,6 +85,8 @@ def suggest(reply, **p):
     return ai.suggest_icon(SimpleNamespace(services=SimpleNamespace(llm=SimpleNamespace(complete=complete))), p)
 
 
+task = next(x for x in app.plugin.plugin.extensions if type(x).__name__ == "AuxiliaryTask").defaults
+ok("o modelo é chamado pelo endereço da máquina", task["base_url"] == os.environ["OPENROUTER_BASE_URL"] and task["key_env"] == "OPENROUTER_API_KEY")
 ok("ícone sugerido pelo modelo", suggest('{"icone": "aluguel", "certeza": true}', nome="Aluguel") == {"icone": "aluguel", "certeza": True})
 ok("na dúvida, não chuta", suggest('{"icone": "aluguel", "certeza": false}', nome="Lia") == {"icone": "sem-categoria", "certeza": False})
 ok("com a explicação da pessoa, não há dúvida", suggest('x {"icone": "aluguel", "certeza": false}', nome="Lia", descricao="casa")["certeza"])

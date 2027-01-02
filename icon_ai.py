@@ -1,5 +1,6 @@
 """The icon of a category, suggested by the model while the person types its name. No answer is fine: the page has its own list."""
 import json
+import os
 import re
 import time
 
@@ -8,8 +9,11 @@ from .edits import ICON_LIST, icon_ok
 
 TASK, WAIT = "category_icon", 5
 KIND = {"DEBIT": "despesa", "CREDIT": "receita", "BIDIRECTIONAL": "despesa e receita"}
+# the machine's key only works at Grana Bot's address. Without base_url the engine goes straight to OpenRouter, gets a 401 and sets the key
+# aside, and the chat uses the same key
+ROUTE = {"base_url": os.environ.get("OPENROUTER_BASE_URL", ""), "key_env": "OPENROUTER_API_KEY"}
 plugin.auxiliary_task(TASK, display_name="Ícone da categoria", description="Escolhe o ícone de uma categoria nova",
-                      defaults={"provider": "openrouter", "model": "~deepseek/deepseek-flash-latest", "timeout": WAIT,
+                      defaults={"provider": "openrouter", "model": "~deepseek/deepseek-flash-latest", "timeout": WAIT, **ROUTE,
                                 "extra_body": {"reasoning": {"enabled": False}}})
 
 
@@ -43,7 +47,7 @@ def _read(text: str, about: str) -> dict:
 @plugin.rpc("suggest_icon")
 def suggest_icon(ctx, params):
     name, about = (re.sub(r"\s+", " ", str(params.get(k) or "")).strip()[:n] for k, n in (("nome", 50), ("descricao", 200)))
-    if len(name) < 2:
+    if len(name) < 2 or not ROUTE["base_url"]:
         return {}
     t0, out = time.time(), {}
     try:

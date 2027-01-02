@@ -7,6 +7,7 @@ import grana_kit
 from . import edits, screens
 from .core import app
 
+EXPIRED = "A conexão com a sua conta expirou: escreva *reconectar* na conversa."
 READ = {"overview": None, "transactions": screens._fonte_transacoes, "categories": screens._fonte_categorias, "pace": screens._fonte_ritmo,
         "statement": screens._fonte_extrato, "banks": screens._fonte_openfinance, "sync_status": screens._fonte_of_status}
 CHANGE = {"review": "revisar", "hide": "ocultar", "comment": "comentar", "tag": "etiqueta", "delete_manual": "excluir_manuais",
@@ -14,6 +15,16 @@ CHANGE = {"review": "revisar", "hide": "ocultar", "comment": "comentar", "tag": 
           "create_category": "criar_categoria", "edit_category": "cat_editar", "delete_category": "cat_excluir",
           "move_category": "cat_mover", "set_budget": "cat_orcamento", "keep_icon": "cat_icone_guardar",
           "leave_out_of_pace": "ritmo_excluir", "update_banks": "of_atualizar"}
+
+
+def _asked(fn, *args):
+    """A refusal in words for who is looking at the page; the tools have their own, written for the bot."""
+    try:
+        return fn(*args)
+    except ValueError as e:
+        raise grana_kit.AppError("invalid", str(e)) from None
+    except grana_kit.AppError as e:
+        raise grana_kit.AppError(e.code, EXPIRED if e.code == "not_connected" else e.message, **e.extra) from None
 
 
 def _opening(name: str, p: dict) -> bool:
@@ -42,12 +53,9 @@ def _overview(p: dict) -> tuple[int, dict]:
 
 def _reading(name, fn):
     def read(**p):
-        try:
-            st, d = (fn or _overview)(p)
-        except ValueError as e:
-            raise grana_kit.AppError("invalid", str(e)) from None
+        st, d = _asked(fn or _overview, p)
         if st in (401, 403):
-            raise grana_kit.AppError("not_connected", "A conexão com a sua conta expirou: escreva *reconectar* na conversa.")
+            raise grana_kit.AppError("not_connected", EXPIRED)
         if st != 200:
             raise grana_kit.AppError("unreachable", "Não consegui consultar sua conta agora.")
         if name in ("overview", "transactions", "categories"):
@@ -59,10 +67,7 @@ def _reading(name, fn):
 
 def _changing(name, action):
     def change(**p):
-        try:
-            st, d = edits.change(action, p)
-        except ValueError as e:
-            raise grana_kit.AppError("invalid", str(e)) from None
+        st, d = _asked(edits.change, action, p)
         if st != 200:
             raise grana_kit.AppError("refused", d.pop("erro"), **d)
         return d
